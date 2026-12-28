@@ -1,0 +1,736 @@
+{
+    "comm_bridge": {
+        "mode": "uart",
+        "print_send": false,
+        "print_recv": false,
+        "uart": {
+            "port_name": "/dev/ttyUSB0",   
+            "baud_rate": 921600,
+            "listen": false
+        },
+        "udp": {
+            "send_ip": "127.0.0.1:5000",
+            "recv_ip": "127.0.0.1:5001",
+            "listen": false
+        }
+    },
+    "find_line": {
+        "_透视说明": "perspective_src/dst 原图→变换空间，用于 IPM 梯形校正",
+        "perspective_src": [
+            [265, 280],
+            [375, 280],
+            [100, 480],
+            [540, 480]
+        ],
+        "perspective_dst": [
+            [265, 280],
+            [375, 280],
+            [265, 480],
+            [375, 480]
+        ],
+        "lane_ipm_scale": 2.0,
+        "_lane_ipm_scale": "【巡线大画布放大倍数】巡线阶段将道路掩码变换到 640*scale × 480*scale 的大画布再提取中心线，为远处内容预留空间避免截断。1.0=关闭(等价旧行为)。仅巡线生效，不影响全局透视矩阵",
+        "sideline": {
+            "morph_close_size": 0,
+            "morph_open_size": 0,
+            "min_road_area": 800,
+            "bottom_band": 4,
+            "edge_margin": 1,
+            "min_points_per_line": 8,
+            "seed_pair_gap_threshold": 10,
+            "_seed_pair_gap_threshold": "【种子对分段阈值】底边带区间分段判定，相邻带内点X间隙超过此值视为不同区间。容错底边1px锯齿；道路/匝道空隙通常远大于此。推荐2~5",
+            "seed_pair_min_width": 50,
+            "_seed_pair_min_width": "【种子对区间最小宽度】底边带连续区间宽度(右-左极值)小于此值不计为有效种子对。过滤底边锯齿/毛刺区间。推荐1~5",
+            "turn_back_window_len": 50,
+            "turn_back_window_gap": 50,
+            "turn_back_angle_deg": 90.0,
+            "min_points_before_bottom_return": 50,
+            "min_points_before_clip_edge": 50,
+            "_min_points_before_clip_edge": "【侧边截断防抖点数】触及左/右边缘时需已跟踪点数>此值才截断，防止道路侧边越界(边线贴着图像边缘)时起始即被截断。须>=min_points_per_line*pre_sample_step(8*25=200)才能保证截断后经抽稀仍有足够点数通过校验。建议150~250",
+            "pre_sample_step": 25,
+            "smooth_window": 10,
+            "gaussian_sigma": 10,
+            "resample_interval": 5.0,
+            "road_width": 110.0,
+            "diff_half_window": 5,
+            "offset_range": 1.0,
+            "_offset_range": "【偏移比例范围】offsetRatio的允许半范围，以0.5为中心。有效区间[0.5-range, 0.5+range]。0.5→[0,1]不超出边线；0.6→[-0.1,1.1]允许略超出边线吃路外金币。推荐0.3~0.8",
+            "curve_angle_window": 7,
+            "_curve_angle_window": "【曲率方向窗口】边线首尾各取此点数计算方向向量判定弯曲。越大方向估计越平滑但响应略滞后。建议3~10",
+            "curve_filter_alpha": 0.3,
+            "_curve_filter_alpha": "【曲率偏移滤波系数】一阶低通EMA平滑系数(0~1)。1=无滤波瞬变，越小越平滑但滞后。建议0.3~0.7"
+        }
+    },
+    "tasks": {
+        "read_frame": {
+            "enable": true,
+            "flip_vertical": true,
+            "save": {
+                "enable": false,
+                "save_dir": "./output/",
+                "save_fps": 30
+            }
+        },
+        "ppyoloe_detect": {
+            "_说明": "===== PP-YOLOE+ S 检测任务 =====",
+            "_模型": "PP-YOLOE+ S (9M), 7类: ban/coin/door/go_and_stop/speed/stone/traffic_light",
+            "_输入": "640×640 BGR, 无归一化",
+            "_优先": "当前唯一检测任务（YOLOv8 检测任务已移除），dispatch 和 decision 均消费本池",
+            "enable": true,
+            "enable_render": false,
+            "model_path": "../models/ppyoloe_s/model-7-10.rknn",
+            "class_names_path": "../models/ppyoloe_s/label_list.txt",
+            "worker_count": 2,
+            "core_ids": [],
+            "max_pending": 3,
+            "max_finished": 16,
+            "conf_threshold": 0.25,
+            "nms_threshold": 0.45,
+            "return_latest_result": false,
+            "want_float_output": true,
+            "max_det_before_nms": 100,
+            "nms_grid_size": 8
+        },
+        "unet_seg": {
+            "enable": true,
+            "enable_render": true,
+            "model_path": "../models/unet_seg/model-7-6.rknn",
+            "class_names_path": "../models/unet_seg/coco.names",
+            "worker_count": 3,
+            "core_ids": [],
+            "max_pending": 3,
+            "max_finished": 6,
+            "return_latest_result": true,
+            "want_float_output": true,
+            "debug_log": false,
+            "debug_log_interval": 30,
+            "mask_threshold": 0.45,
+            "enable_mask": true,
+            "max_masks_per_frame": 8,
+            "min_mask_ratio": 0.001,
+            "background_class_id": 0
+        },
+        "decision": {
+            "enable": true,
+            "enable_render": true,
+            "match_max_frames": 1,
+            "max_detect_cache_size": 16,
+            "max_seg_cache_size": 16,
+            "path_cache_size": 20,
+            "no_road_angle": 0.53,
+            "no_road_car_angle": 0.30,
+            "no_road_speed": 800,
+            "rotate_k_gain": {
+                "value": 1.4,
+                "active_error_x": 100,
+                "active_curve": 0.0012,
+                "active_slope": 0.5,
+                "speed_factor": 0.6,
+                "_comment": "【rotateK 增益】影响旋转K的强度，范围 0.0-10.0"
+            },
+            "elements": {
+                "car": {
+                    "_说明": "车辆避障（四阶段 Idle→Prepare→AvoidStart→AvoidIn）：进入prepare距离降速投票判定方向，进入avoidStart距离锁定票数多的一侧绕行，达到avoidIn距离或车辆消失确认后进入AvoidIn，满avoid_min_duration_ms后开始消失防抖，确认车辆通过后回中",
+                    "enable": true,
+                    "switch_smooth_ms": 240,
+                    "prepare_distance_px": 240.0,
+                    "_prepare_distance_px": "【准备距离】车辆底部距图像底部的纵向距离(px)，低于此值进入Prepare：降速到prepare_speed并逐帧判定躲避方向投票。应大于avoid_start_distance_px。调大早观察，调小晚观察。推荐200~300",
+                    "avoid_start_distance_px_left": 235,
+                    "_avoid_start_distance_px_left": "【Start过程距离】低于此值进入AvoidStart阶段：按Prepare投票数多的一侧锁定绕行方向。应小于prepare_distance_px、大于avoid_in_distance_px。推荐150~250",
+                    "avoid_start_distance_px_right": 230,
+                    "_avoid_start_distance_px_right": "【Start过程距离】低于此值进入AvoidStart阶段：按Prepare投票数多的一侧锁定绕行方向。应小于prepare_distance_px、大于avoid_in_distance_px。推荐150~250",
+                    "avoid_in_distance_px": 200,
+                    "_avoid_in_distance_px": "【In过程距离】低于此值进入AvoidIn阶段。应小于avoid_start_distance_px。推荐100~200",
+                    "appear_debounce_frames": 3,
+                    "_appear_debounce_frames": "【车辆出现防抖帧数】连续检测到车辆N帧后才判定为真正出现，防止YOLO单帧误检。调大更稳定，调小反应更快。推荐2~5",
+                    "disappear_debounce_frames": 5,
+                    "_disappear_debounce_frames": "【消失防抖帧数】车辆消失后需等待此帧数才确认。AvoidStart中确认消失后进入AvoidIn；AvoidIn中确认消失后退出避障回中。调大保守，调小灵敏。推荐5~15",
+                    "return_to_center_ms": 500,
+                    "_return_to_center_ms": "【切回中线平滑过渡时长(ms)】消失防抖结束后，offset从避障比例平滑过渡到0.5的时长。值越大过渡越平缓。推荐200~500",
+                    "passed_car_hold_frames": 100,
+                    "_passed_car_hold_frames": "【passedCar保持帧数】passedCar设为true后保持此帧数后自动重置为false，用于鬼探头标识自动过期。调大保持久，调小保持短。推荐10~30",
+                    "evade_offset_ratio_left": -0.35,
+                    "_evade_offset_ratio_left": "【避障偏移比例-左】",
+                    "evade_offset_ratio_right": 1.4,
+                    "_evade_offset_ratio_right": "【避障偏移比例-右】",
+                    "detected_speed": 800,
+                    "_detected_speed": "【Idle档速度】Idle阶段只要视野内看到车(任意距离)就设置的基础速度。调大通过快但风险高，调小更安全。推荐与base_speed一致或略低",
+                    "prepare_speed": 800,
+                    "_prepare_speed": "【Prepare档速度】Prepare阶段观察投票时的速度。应介于detected_speed与avoid_start_speed之间。调大接近快但投票窗口短，调小更安全。推荐600~900",
+                    "avoid_start_speed": 800,
+                    "_avoid_start_speed": "【Start过程速度】AvoidStart阶段锁定方向绕行速度",
+                    "avoid_in_speed": 800,
+                    "_avoid_in_speed": "【In过程速度】AvoidIn阶段绕行速度，进入AvoidIn立即切换",
+                    "no_road_car_min_duration_ms": 1500,
+                    "_no_road_car_min_duration_ms": "期间内丢线用小转角",
+                    "avoid_min_duration_ms": 300,
+                    "_avoid_min_duration_ms": "【躲避最短持续时间(ms)】进入AvoidIn后开始计时，满此时长才开始消失防抖退出。AvoidIn中丢线暂停计时。0=不限制。推荐500~3000",
+
+                    "enable_remove_car_from_mask": true,
+                    "_enable_remove_car_from_mask": "【掩码剔除开关】检测到车辆时，从道路掩码中剔除黄色小车最大轮廓区域，防止车身被UNet误分割为道路干扰巡左线",
+                    "remove_car_hsv_yellow_lower": [15, 150, 80],
+                    "_remove_car_hsv_yellow_lower": "【黄色HSV下界】车辆框内黄色提取的HSV下界[H,S,V]。默认[15,80,80]覆盖标准黄色。调大S/V下限可过滤暗黄/浅黄",
+                    "remove_car_hsv_yellow_upper": [35, 255, 255],
+                    "_remove_car_hsv_yellow_upper": "【黄色HSV上界】车辆框内黄色提取的HSV上界[H,S,V]。默认[35,255,255]。调小H上限可排除橙黄",
+                    "remove_car_open_size": 0,
+                    "_remove_car_open_size": "【剔除后开运算核大小】去除黄色剔除后残留的孤立噪点(奇数)。0=不执行开运算。推荐3~5",
+                    "remove_car_close_size": 35,
+                    "_remove_car_close_size": "【黄色掩码闭运算核大小】闭运算连接车窗等黄色断裂处，使黄色小车连成整体后提取最大区域外接矩形作为车辆检测框(奇数)。0或1=不做闭运算直接用原始黄色掩码。推荐9~25",
+                    "remove_car_min_yellow_area": 200.0,
+                    "_remove_car_min_yellow_area": "【最小黄色区域面积】黄色掩码最大轮廓区域面积低于此值时视为无效，跳过黄色剔除与车体道路补全(两阶段共用)。防止远处微小黄色噪点误触发。推荐100~500",
+                    "box_enlarge_factor": 2,
+                    "_box_enlarge_factor": "【检测框扩大倍数】以检测框中心为锚点把宽高扩大该倍数后，计算框内道路掩码质心作为车附近道路区域中心。车辆占道时质心偏向车体对侧，据此判断车偏左/右。小于1时按1处理。调大质心更稳定但更偏远处，推荐1.2~2.0",
+                    "fill_box_enlarge_factor": 1.2,
+                    "_fill_box_enlarge_factor": "【掩码填充框扩大倍数】剔除黄色后，把黄色掩码外接矩形检测框以中心为锚点扩大该倍数，用于在框内提取最大道路轮廓并填充连线右下部分。小于1时按1处理。推荐1.5~2.5",
+                    "switch_right_after": 100,
+                    "_switch_right_after": "几辆车后，左障碍车巡右线绕行",
+
+                    "dir_fallback_enable": false,
+                    "_dir_falback_enable": "兜底是否启用",
+                    "dir_fallback": [1, 0, 0, 1, 0, 1],
+                    "_dir_fallback": "方向兜底，按照此方向切换方向。0=向左避让，1=向右避让；第i次完整躲避（已通过车辆数=i）且i在列表范围内时方向直接读列表，列表用尽后恢复自动判定",
+                    "fork_car_indices": [2, 4],
+                    "_fork_car_indices": "【岔路位置列表】存储每个岔路回流后第一辆车的0-based下标（即该岔路右转后车辆计数器重置到的值，兜底方向从此下标继续）。sign每次经过岔路（左转/右转）都会推进岔路计数，仅右转（进入RightHold）时触发重置。空列表=不启用",
+
+                    "after_right_dangerous_ms": 2000,
+                    "_after_right_dangerous_ms": "【合流后危险期(ms)】右转至合流完成期间的车辆全部延长躲避；合流完成后此窗口内进入躲避的车辆同样延长。0=合流后无窗口",
+                    "after_right_avoid_start_distance_px": 220,
+                    "_after_right_avoid_start_distance_px": "【合流后躲避起始距离(px)】右转合流危险期内车辆用此值替代avoid_start_distance_px作为进入AvoidStart阶段的距离阈值。",
+                    "after_right_avoid_min_ms": 1000,
+                    "_after_right_avoid_min_ms": "【合流后最短躲避(ms)】右转合流危险期内车辆用此值替代avoid_min_duration_ms作为躲避最短持续时间。0=不延长（用默认）",
+                    "coin_after_avoid_ms": 2000,
+                    "_coin_after_avoid_ms": "【躲避后金币窗口(ms)】车辆躲避完成后此时长内才启用coin::makeLine金币拾取路径；0=不启用该限制（保持原行为，只要car空闲即可拾取）",
+                    "no_road_reverse_after_avoid_ms": 500,
+                    "_no_road_reverse_after_avoid_ms": "【丢线回中反方向窗口(ms)】车辆躲避期间及躲避完成后此时长内，丢线时按躲避车反方向回中（偏左避让→向右回中，偏右避让→向左回中）；0=不启用该修正（保持现有isRight逻辑）"
+                },
+                "stone": {
+                    "_说明": "石头/路障避障：检测到stone/ban近距离时切换巡右边线，消失后不恢复方向",
+                    "enable": false,
+                    "exit_frames": 120,
+                    "_exit_frames": "【退出帧数】stone/ban消失后的计数触发判定（当前未用于方向恢复）。推荐8~15",
+                    "distance_threshold": 235,
+                    "_distance_threshold": "【近距离阈值】检测框底部距图像底部的像素值，低于此值视为近距离。调大早触发，调小晚触发。推荐150~250"
+                },
+                "people": {
+                    "_说明": "===== 行人避障（停车等待策略） =====",
+                    "_strategy_stop": "六阶段状态机（Idle→Prepare→Danger→Stop→Go→Pass→Idle），切边线+减速+停车等待",
+
+                    "enable": true,
+
+                    "fuck_distance_px": 100.0,
+                    "_fuck_distance_px": "【极近距离】行人距离<此值(px)时，直接冲",
+
+                    "prepare_distance_px": 225.0,
+                    "_prepare_distance_px": "【准备距离】进入此距离后切左线准备，不改变速度。应大于danger_distance_px。推荐250~350",
+
+                    "danger_distance_px": 225.0,
+                    "_danger_distance_px": "【危险距离】进入此距离后开始方向判定+避障决策。推荐150~250",
+
+                    "stop_distance_px": 205.0,
+                    "_stop_distance_px": "【停车距离】停车距离",
+
+                    "front_distance_px": 195.0,
+                    "_front_distance_px": "【前进距离】Stop阶段保持车距窗口上界",
+
+                    "back_distance_px": 170.0,
+                    "_back_distance_px": "【后退距离】Stop阶段行人距离<此值(px)时以stop_speed后退保持安全车距。应小于stop_distance_px，与stop_distance构成[back,stop]安全窗口：距离>stop→前进逼近，back<=距离<=stop→停车，距离<back→后退。推荐stop_distance_px的50%~80%",
+
+                    "stop_speed": 300,
+                    "_stop_speed": "【停走速度】Stop阶段向前逼近/向后退的统一速度(正值，后退自动取负)。0=停走退化为完全停车。推荐低于danger_speed，200~400",
+
+                    "block_ratio": 0.75,
+                    "_block_ratio": "【阻挡判定比例】|行人X-中线X|/框高<此值视为在路径上。调大更易判定阻挡。推荐0.5~1.5",
+
+                    "block_reset_delta_offset": 0.35,
+                    "_block_reset_delta_offset": "【阻挡重置偏移差值】当道路偏移量变化超过此值时，重置阻挡状态。推荐0.1~0.3",
+
+                    "coin_offset_window_ms": 250,
+                    "_coin_offset_window_ms": "【金币偏移窗口时长(ms)】行人Danger/Stop期间，收集该时间窗内金币设置的偏移样本，用于判定偏移稳定性与平均值。窗口越长要求越严格。推荐300~1000",
+
+                    "coin_offset_max_span": 0.3,
+                    "_coin_offset_max_span": "【金币偏移窗口跨度上限】窗口内金币偏移的跨度(最大-最小)小于此值才视为偏移稳定，允许应用平均值；超过视为抖动拒绝应用。推荐0.05~0.2",
+
+                    "side_block_path_offset": 0.2,
+                    "_side_block_path_offset": "【侧阻挡的道路偏移阈值】道路距离中线偏移量小于此值，认为当前道路在中线附近，行人在两侧均可通行。大于此值时，行人在道路所在的一侧不可通行。",
+
+                    "ignore_ratio": 100.0,
+                    "_ignore_ratio": "【忽略比例】在danger/stop距离内，|行人X-中线X|/框高>此值时行人远离路径，直接进入Go。仅在ignore_distance_px内才触发判定。调小更易忽略行人。推荐1.5~3.0",
+
+                    "ignore_distance_px": 205.0,
+                    "_ignore_distance_px": "【忽略距离】ignore_ratio快速直通仅在行人距离<=此值(px)时才触发。防止远处行人因ratio偶然大于阈值误触发。推荐100~200",
+
+                    "appear_debounce_frames": 3,
+                    "_appear_debounce_frames": "【出现防抖帧数】连续检测到行人N帧后才确认。防YOLO单帧误检。推荐2~5",
+
+                    "disappear_debounce_frames": 10,
+                    "_disappear_debounce_frames": "【消失防抖帧数】连续未检测到行人N帧后才确认消失。推荐3~10",
+
+                    "match_dist_at_240px": 150.0,
+                    "_match_dist_at_240px": "【行人匹配距离-远端端点】帧间隔40ms(25帧)、行人距离240px时的匹配距离(px)。行人中心点两帧位移<=此值判定同一行人。与match_dist_at_0px之间按行人距离线性插值，超出240px继续外推。推荐50~200",
+                    "match_dist_at_0px": 300.0,
+                    "_match_dist_at_0px": "【行人匹配距离-近端端点】帧间隔40ms(25帧)、行人距离0px时的匹配距离(px)。与match_dist_at_240px之间按行人距离线性插值。行人越近透视放大、帧间位移越大，近端宜更宽松。帧间隔0ms时匹配距离0，按帧间隔线性插值，超出40ms继续外推。推荐50~200",
+
+                    "match_true_ms": 1000,
+                    "_match_true_ms": "【行人放宽匹配时长】go后此时长内行人放宽匹配",
+                    "match_true_distance_px": 190,
+                    "_match_true_distance_px": "【行人放宽匹配距离】go后此距离内行人直接匹配成功",
+
+                    "score_threshold": 0.0,
+                    "_score_threshold": "【行人置信度阈值】检测score<此值的行人直接忽略。独立于YOLO全局conf_threshold，允许全局阈值低但行人阈值高。0=不过滤(兼容旧行为)。推荐0.3~0.6",
+
+                    "return_to_center_ms": 300,
+                    "_return_to_center_ms": "【切回中线平滑过渡时长(ms)】Pass阶段offset从避障比例平滑过渡到0.5的时长。值越大过渡越平缓。推荐200~500",
+
+                    "danger_speed": 400,
+                    "_danger_speed": "【危险蠕行速度】Danger阶段需避让时缓慢接近行人的速度。推荐略低于base_speed",
+
+                    "go_speed": 1200,
+                    "_go_speed": "【通过速度】Go阶段准备越过行人时的速度。不管是否看到行人。推荐与base_speed一致",
+                    "disappear_go_speed": 1400,
+                    "_disappear_go_speed": "【消失后通过速度】因行人消失而进入GO时的速度。推荐与base_speed一致",
+                    "go_min_duration_ms": 500,
+                    "_go_min_duration_ms": "【Go最小时长(ms)】进入Go后必须超过此时长才能因行人消失切回Idle。防止过人行时行人短暂离开视野(遮挡/出画)导致过早回中。不影响新行人触发回Prepare/Danger。推荐300~1000",
+                    "go_speed_down_ms": 500,
+                    "_go_speed_down_ms": "【Go阶段减速时长(ms)】进入Go后，此时长后速度降回原速",
+                    "go_coin_pickup_delta": 0.1,
+                    "_go_coin_pickup_delta": "【Go阶段金币拾取偏移差值】Go阶段金币拾取钳位到躲避时的路线附近，防止大幅转向",
+
+                    "go_before_change_line_min_ms": 500,
+                    "_go_before_change_line_min_ms": "【Go阶段变线前最短时长(ms)】Go阶段行人消失后，若在此时长内又出现新行人，继续保持Go状态，防止频繁停车。推荐300~1000",
+
+                    "restop_min_ms": 1000,
+                    "_restop_min_ms": "【重新停车最短时长(ms)】Danger阶段行人消失后，若在此时长内又出现新行人，停止的最小时长，防止频繁停车。推荐300~1000",
+
+                    "disappear_stop_waited_max_ms": 2500,
+                    "_disappear_stop_waited_max_ms": "【消失后等待最大时长(ms)】Danger阶段行人消失后，若在此时长内又出现新行人，且上次停车已等待过，则直接进入Go。防止频繁停车。推荐1000~3000",
+
+                    "danger_appear_min_ms": 500,
+                    "_danger_appear_min_ms": "【Danger阶段行人出现最短时长(ms)】Danger阶段行人出现后，若在此时长内又消失，则不进入Stop阶段，直接回中。防止频繁停车。推荐300~1000",
+
+
+                    "danger_disappear_go_dir": "left",
+                    "_danger_disappear_go_dir": "【Danger消失直通Go】Danger阶段行人从未阻挡且已消失时，直接进入go，朝消失的另一侧走。可选值：left/right/none/both",
+                    "danger_disappear_go_distance": 9999.0,
+                    "_danger_disappear_go_distance": "【Danger消失直通Go距离】Danger阶段行人从未阻挡且已消失时，行人距离<=此值(px)→直接进入go。调大更早触发，调小更晚触发。推荐150~250",    
+                    "disappear_go_offset_ratio": 0,
+                    "_disappear_go_offset_ratio": "【Danger消失直通Go偏移差值】Danger阶段行人从未阻挡且已消失时，直接进入go，朝消失的另一侧走",
+
+                    "cross_ratio_other_side": 100,
+                    "_cross_ratio_other_side": "【对侧穿越比例】行人在避让对侧时，|personToPathDistPx|/框高>此值+正在远离中线→可通行。对侧较安全，阈值低。推荐0.3~0.8",
+
+                    "cross_ratio_evade_side": 100,
+                    "_cross_ratio_evade_side": "【同侧穿越比例】行人在避让同侧时，|personToPathDistPx|/框高>此值+正在远离中线→可通行。同侧危险，阈值高于对侧。推荐0.8~1.5",
+
+                    "stop_cross_debounce_frames": 10,
+                    "_stop_cross_debounce_frames": "【Stop穿越防抖帧数】连续N帧确认safeToPass后直接从Stop进入Go。推荐3~8",
+
+                    "block_in_danger_debounce_frames": 3,
+                    "_block_in_danger_debounce_frames": "【blocking防抖帧数】Danger/Stop阶段blocking信号变化需稳定N帧后才确认。双向防抖。推荐2~5",
+
+                    "evade_offset_ratio": -0.1,
+                    "_evade_offset_ratio": "【避障偏移比例】行人避障时sideline偏移比例，默认偏左避让=此值。值越小越贴边(绕行越激进)，值越大越近中线。推荐0.05~0.2",
+
+                    "change_line_disappear_danger_ms": 1500,
+                    "_change_line_disappear_danger_ms": "变线后消失观察期",
+
+                    "change_line_disappear_back_ms": 1000,
+                    "_change_line_disappear_back_ms": "变线后行人消失则倒车，防止甩头",
+
+                    "change_line_disappear_back_wait_ms": 1000,
+                    "_change_line_disappear_back_wait_ms": "变线后行人消失则倒车，倒车后行人仍未出现等待时长，防止甩头",
+
+                    "slow_person_on_path_ms": 600,
+                    "_slow_person_on_path_ms": "【慢速行人判定阈值(ms)】行人连续在路径上(center侧)时长超过此值，判定为慢速行人，本次行人遭遇切换为慢速参数表(slow_params)。推荐200~500",
+
+                    "slow_params": {
+
+                        "_说明": "===== 慢速方案参数表 =====",
+                        "_覆盖原则": "不全量配置，仅配置需要覆盖的参数（与上方普通参数同名key），未配置的参数沿用普通方案的参数值",
+                        "enable": true,
+                        "_enable": "【慢速方案开关】true=行人判定为慢速后本次遭遇切换慢速参数表；false=完全关闭慢速功能，始终使用普通参数",
+                        
+                    "danger_disappear_go_dir": "both",
+                    "ignore_ratio": 3.5,
+                    "ignore_distance_px": 240.0,
+                    "cross_ratio_other_side": 2.0,
+                    "cross_ratio_evade_side": 2.5
+
+                    },
+
+                    "slow_fallback_enable": false,
+                    "_slow_fallback_enable": "【慢速兜底开关】true=开始避让时立刻查 slow_fallback 列表决定本次快速/慢速（0=快速，1=慢速）；false=仅用自动判定（连续在路径时长）。空列表视为配置非法自动禁用并告警",
+
+                    "slow_fallback": [0, 0, 0, 0, 0],
+                    "_slow_fallback": "【慢速兜底列表】0=快速，1=慢速；索引=第 count-1 次行人避障(0=第1次)。列表用尽后回退自动判定。示例 [0,1] 表示第1次快速、第2次慢速",
+
+                    "fork_person_indices": [3, 4],
+                    "_fork_person_indices": "【岔路位置列表】每个岔路后第一个行人的避障序号(1-based，与日志'第N次行人避障'一致)。sign 右转经过岔路时行人计数器 count 重置到该值，使 slow_fallback 索引与岔路后行人对齐。空列表=不启用"
+                },
+                "coin": {
+                    "_说明": "===== 金币拾取（近处 IPM sideline offset，nearest_arc 双金币跟踪） =====",
+                    "_原理": "IPM变换→带符号距离→弧长排序双金币跟踪偏向(nearest_arc)→EMA→sideline::setOffset",
+
+                    "enable": true,
+
+                    "coord_calc_mode": "offset",
+
+                    "_公共": "===== 公共参数（近处远处共用） =====",
+                    "exit_frames": 3,
+                    "_exit_frames": "【丢失防抖帧数】连续无有效金币N帧后重置状态。推荐5~20",
+
+                    "enable_ipm_debug": false,
+                    "_enable_ipm_debug": "【IPM调试可视化】true=cv::imshow弹窗显示IPM俯视道路/金币/偏移路线",
+
+                    "_近处": "===== 近处金币拾取（IPM 空间 sideline offset） =====",
+                    "near_pickup_enable": true,
+                    "_near_pickup_enable": "【近处拾取开关】true=启用近处IPM sideline offset拾取",
+
+                    "near_bottom_px": 220.0,
+                    "_near_bottom_px": "【近处底部距离】金币底边到图像底部距离(px)<此值才纳入近处。0=不限制。推荐150~300",
+
+                    "near_road_ipm_enter": 160.0,
+                    "_near_road_ipm_enter": "【进入阈值】新金币距道路中心距离(IPM像素)<此值才纳入并开始/切换跟踪。推荐50~70",
+
+                    "near_road_ipm_exit": 180.0,
+                    "_near_road_ipm_exit": "【退出阈值】已跟踪金币距道路中心距离(IPM像素)>此值才取消跟踪。应>=enter，与enter构成滞回区间[enter,exit]缓解阈值边缘反复跳变。推荐比enter大10~20",
+
+                    "pickup_radius": 15,
+                    "_pickup_radius": "【拾取半径】IPM空间像素。车偏到边线位置时能吃到的最远金币距离。推荐20~60",
+
+                    "near_match_max_dist": 50.0,
+                    "_near_match_max_dist": "【金币匹配最大距离】策略二IPM空间匹配同一金币的最大距离(像素)。推荐20~50",
+
+                    "near_switch_threshold": 500.0,
+                    "_near_switch_threshold": "【金币切换距离差阈值】策略二切换判定阈值(IPM像素)。>阈值偏向旧金币，<=阈值偏向第二金币。推荐15~40",
+
+                    "near_slowdown_enable": true,
+                    "_near_slowdown_enable": "【近处减速开关】true=启用金币近处减速，false=禁用。与弧长阈值/速度表独立",
+
+                    "near_slowdown_arc": 200,
+                    "_near_slowdown_arc": "【近处减速弧长阈值】最近金币弧长<此值则减速(IPM像素)。0=禁用。推荐50~150",
+
+                    "near_slowdown_speed_table": [
+                        { "delta_min": 0, "speed": 1000 },
+                        { "delta_min": 25, "speed": 1000 },
+                        { "delta_min": 55, "speed": 800 }
+                    ],
+                    "_near_slowdown_speed_table": "【减速速度阈值表】金币切换时按切换跨度maxDelta查表得到目标减速速度。maxDelta=max(|当前coinA-上一个参照|,|当前coinA-下一个参照|)(IPM像素)；上一个参照=上一枚跟踪金币/首枚金币用当前偏移，下一个参照=第二枚金币/无则道路中线。匹配规则：取满足maxDelta>=delta_min中delta_min最大的一档(表按delta_min升序)，末档delta_min应为0兜底。delta越大=切换跨度越大=减速越多",
+
+                    "near_slowdown_recovery_ms": 1000,
+                    "_near_slowdown_recovery_ms": "【近处减速恢复时长】退出减速后速度从目标减速速度线性恢复到原速度的时长(毫秒)。恢复可被新金币打断。0=立即恢复(旧行为)。推荐500~2000",
+
+                    "offset_ema_alpha": 1.0,
+                    "_offset_ema_alpha": "【偏移EMA平滑系数】0~1。每帧targetTotal=smoothedOffset+rawOffset再EMA。0=最强平滑，1=无平滑。推荐0.5~0.8",
+
+                    "extreme_coin_x": 20,
+                    "_extreme_coin_x": "【极端金币X坐标】图像空间"
+                },
+                "sign": {
+                    "_说明": "===== 路牌识别功能(元素) ===== 停车等待+面积阈值渐进+Stop停车识别 =====",
+                    "_原理": "YOLO检测sign→面积判定(slow_area)→先停车等slow_stop_delay_ms→蠕行接近→stop_area停车识别(面积保持车距)→识别完成→冷却→恢复",
+                    "_阶段": "SlowStop(speed=0等延时)→SlowCrawl(slowSpeed蠕行)→Stop(停车识别+面积保持车距)→识别完成→冷却+回左",
+                    "_归属": "检查点体系（体系B），控制速度+行驶方向。不参与避障优先级竞争。速度通过setSpeed()直接设置",
+                    "_注意": "LLM API等识别参数在tasks.sign_recognition中配置",
+
+                    "enable": true,
+
+                    "enable_alternate": true,
+                    "_enable_alternate": "【交替策略开关】第一次路牌正常识别(停车+减速+OCR)，第二次开始直接取上一次路牌方向的反向，跳过所有停车/减速/OCR流程。适用于Y/N交替出现的赛道。true=开启交替策略，false=每次路牌都正常识别",
+
+                    "score_threshold": 0.2,
+                    "_score_threshold": "【路牌置信度阈值】检测score<此值的路牌直接忽略。0=不过滤(兼容旧行为)。推荐0.3~0.6",
+                    
+                    "min_area": 6500,
+                    "_min_area": "【最小面积】检测框面积>=此值(px²)才纳入考虑，作为基本预过滤防止远处小框噪声。推荐1000~2000",
+
+                    "slow_area": 7000,
+                    "_slow_area": "【慢速区面积阈值】面积>=此值(px²)后setSpeed(slowSpeed)蠕行接近路牌。调大晚减速(更近才慢)，调小早减速。应<stop_area。推荐2000~5000",
+
+                    "stop_area": 9500,
+                    "_stop_area": "【停车区面积阈值】面积>=此值(px²)后进入Stop阶段：停车+推送路牌ROI做OCR+LLM识别+面积保持车距。调大晚停车(更近才停)，调小早停车。应>slow_area且<back_area。推荐6000~10000",
+
+                    "back_area": 13000,
+                    "_back_area": "【后退区面积阈值】Stop阶段面积>=此值(px²)后以slow_speed倒车保持安全距离（车太近路牌会遮挡OCR）。与stop_area构成[stop_area,back_area]安全窗口：面积<stop_area以slow_speed前进逼近、窗口内完全停车、>back_area倒车。参考行人Stop保持车距逻辑。必须>stop_area。推荐比stop_area大500~2000",
+
+                    "confirm_frames": 3,
+                    "_confirm_frames": "【防抖帧数】连续检测到路牌N帧后才确认触发。调大更稳定防误检，调小反应快。推荐2~5",
+
+                    "cooldown_frames": 5,
+                    "_cooldown_frames": "【冷却帧数】识别完成后，路牌消失后需等待此帧数才允许再次触发。调大冷却更久更安全，调小恢复快但可能误触发。推荐30~60",
+                    "cooldown_speed": 800,
+                    "_cooldown_speed": "【冷却阶段速度】识别完成后，路牌消失后进入冷却阶段的速度。调大通过快但风险高，调小更安全。推荐与base_speed一致或略低",
+                    "righting_timeout_frames": 600,
+                    "_righting_timeout_frames": "【右道保持超时兜底帧数】识别为右转(N)后，正常由底边路径数量2→1汇入检测触发回左(merge_confirm_frames防抖)；若检测始终未触发，超过此帧数强制回左兜底，防止卡在右道。0=不兜底。推荐60~180",
+
+                    "fork_confirm_frames": 3,
+                    "_fork_confirm_frames": "【岔路确认防抖帧数】底边路径数量(sideline::getValidSeedPairCount)连续>=2帧才确认进入岔路双路状态。此确认作为2→1汇入检测的前提。调大更稳定防误判岔路，调小确认更快。推荐3~10",
+                    "merge_confirm_frames": 10,
+                    "_merge_confirm_frames": "【汇入确认防抖帧数】岔路已确认后，底边路径数量连续==1帧才确认汇入主路并回左。调大更稳定防数量闪烁误判，调小回左更快。推荐3~10",
+
+                    "slow_stop_delay_ms": 300,
+                    "_slow_stop_delay_ms": "【慢速停车延时】进入慢速区后先完全停车(速度=0)，等待此毫秒数后再开始蠕行接近。延时结束后根据当前面积跳到SlowCrawl/Stop。调大等待更久OCR采样更充分，调小通过更快。推荐500~2000",
+
+                    "slow_speed": 300,
+                    "_slow_speed": "【蠕行速度】蠕行阶段(SlowCrawl)的目标速度，同时作为Stop阶段面积保持车距的前进/倒车速度(绝对值，与base_speed同单位)：面积<stop_area以此速度前进逼近，面积>back_area以此速度(取负)倒车。通过control::setSpeed()直接设置。调大接近快但可能错过识别窗口，调小蠕行慢但OCR采样更充分。0=完全停车(旧行为)。推荐200~400",
+
+                    "coin_pickup_enable": true,
+                    "_coin_pickup_enable": "【路牌拾取金币开关】true=启用路牌拾取金币，false=禁用",
+                    "coin_pickup_range": [0.4, 2.0],
+                    "_coin_pickup_range": "【路牌拾取金币范围】路牌识别阶段，金币拾取的范围钳位",
+
+                    "enable_hsv_blue": true,
+                    "_enable_hsv_blue": "【蓝色筛选开关】true=Idle触发判定时统计检测框内HSV蓝色像素占比，占比>hsv_blue_ratio才判定为路牌，过滤YOLO对非蓝物体的误检。false=关闭(兼容旧行为)",
+
+                    "hsv_blue_lower": [100, 100, 60],
+                    "_hsv_blue_lower": "【蓝色HSV下界】路牌框内蓝色提取的HSV下界[H,S,V]。OpenCV HSV半值域(H 0~180)。默认[100,100,60]覆盖标准蓝。调大S/V下限可过滤偏灰蓝",
+
+                    "hsv_blue_upper": [130, 255, 255],
+                    "_hsv_blue_upper": "【蓝色HSV上界】路牌框内蓝色提取的HSV上界[H,S,V]。默认[130,255,255]。调小H上限可排除偏紫蓝",
+
+                    "hsv_blue_ratio": 0.5,
+                    "_hsv_blue_ratio": "【蓝色占比阈值】路牌框内HSV蓝色像素数/框面积 > 此值才判定为路牌。调大更严格防误检，调小更宽容。蓝底路牌占比通常0.4~0.8。推荐0.2~0.4",
+
+                    "righting_min_slope": 0.5,
+                    "_righting_min_slope": "【右转期间中线斜率阈值】RightHold阶段(右转后右道保持)task_decision将提取的中线交给路牌元素处理：对每条中线从近端(底边侧)起按righting_slope_step等步长稀疏取点、最多取righting_slope_window个点做最小二乘拟合，|拟合斜率|<此值视为接近水平的横线干扰，从候选列表剔除。全部剔除后无中线→task_decision自然回退丢线处理。<=0=禁用过滤(兼容旧行为)。推荐0.3~1.0",
+
+                    "righting_slope_window": 10,
+                    "_righting_slope_window": "【右转期间斜率拟合最大取点数】等步长稀疏取点的点数上限，与righting_slope_step共同决定近端拟合覆盖范围(覆盖原始点长度≈(window-1)×step+1)。调大覆盖更长近端段更抗噪，调小更聚焦底边方向。最小钳位到3。推荐5~15",
+
+                    "righting_slope_step": 3,
+                    "_righting_slope_step": "【右转期间斜率拟合取点步长】从近端首点起每隔step-1个点取1个做拟合。step=1=逐点取(不稀疏)。调大覆盖更长近端段、抗局部抖动，但可能越过近端进入弯道段。推荐2~5",
+
+                    "after_right_cooling_ms": 1000,
+                    "_after_right_cooling_ms": "【右转后冷却时长(ms)】",
+
+                    "duration_max_one_ms": 10000,
+                    "_duration_max_one_ms": "【路牌防抖】此时长内最多一次路牌"
+                },
+                "go_and_stop": {
+                    "_说明": "===== go_and_stop 标牌检测 + 门导航 =====",
+                    "_原理": "HSV色相区分GO/STOP + 圈数控制。In阶段门经过次数>=lap_count-1后才启用STOP识别（启动门不计入）。GO/STOP由RacePhase状态机控制：Start(向门导航)→In(正常行驶)→Stop(停车退出)",
+                    "_停车": "RacePhase::In状态下markCloseToBottom+isStop→RacePhase::Stop→立即发送speed=0并退出程序",
+
+                    "enable": false,
+
+                    "timeout_ms": 500,
+                    "_timeout_ms": "【超时时间】检测结果有效期(毫秒)，超过后自动清除go_and_stop检测状态。固定图标一般不消失，设大即可。推荐500~1000",
+
+                    "merge_points": 12,
+                    "_merge_points": "【导航采样数】导航路径上的均匀采样点数。控制器需>=2个点，更多使路径更平滑但计算量略增。推荐8~20",
+
+                    "lap_count": 3,
+                    "_lap_count": "【总圈数】门经过次数>=此值后才启用STOP。含启动门。例：3圈4扇门→lap_count=3，需≥3扇门后启用STOP",
+
+                    "stop_h_lower": 30,
+                    "_stop_h_lower": "【STOP标牌H下界】标牌框平均H色相>=此值→STOP。OpenCV HSV半值域0~180。lower>upper=环绕模式(H>=lower或H<=upper)。红色标牌0~10或160~180。默认0",
+
+                    "stop_h_upper": 75,
+                    "_stop_h_upper": "【STOP标牌H上界】标牌框平均H<=此值→STOP。与stop_h_lower配合：普通区间H∈[lower,upper]；环绕区间H>=lower或H<=upper。默认10",
+
+                    "stop_min_area": 3000,
+                    "_stop_min_area": "【STOP判定最小面积】标牌框面积(宽×高px²)>=此值才计算HSV。滤除远处小框噪声。推荐2000~5000",
+
+                    "stop_confirm_frames": 3,
+                    "_stop_confirm_frames": "【STOP判定防抖】连续N帧H在STOP范围才确认。防单帧噪声误判。推荐2~5",
+
+                    "mark_far_distance": 100,
+                    "_mark_far_distance": "【标牌远阈值】标牌底边距底部>此值→标记曾在远处，解锁近判定。两阶段防启动误触发。推荐80~150",
+
+                    "mark_near_distance": 25,
+                    "_mark_near_distance": "【标牌近阈值】标牌底边距底部<此值+曾远→触发markCloseToBottom。RacePhase::In+isStop时触发Stop。推荐50~150",
+
+                    "door_nav_left_offset_ratio": 0,
+                    "_door_nav_left_offset_ratio": "【门导航左偏移比例】无道路时向门底边中点导航，目标点向左偏移的比例（门宽度的比例）。0.0=不偏移（正中间），0.1=向左偏移门宽度的10%，0.2=向左偏移20%。推荐0.0~0.3",
+
+                    "door_min_width": 320,
+                    "_door_min_width": "【门最小宽度】门检测框宽度<此值(像素)视为无效（不触发导航和计数）。过滤门只露出一小半的误检。推荐150~250",
+
+                    "door_pass_debounce_frames": 10,
+                    "_door_pass_debounce_frames": "【门消失防抖帧数】宽门消失后需连续N帧确认才计数，防止检测闪烁误计。推荐2~5",
+
+                    "door_appear_debounce_frames": 10,
+                    "_door_appear_debounce_frames": "【门出现防抖帧数】门首次出现后需连续N帧确认才设为有效，防止单帧误检触发导航和计数。推荐2~5",
+
+                    "speed_lap2": 1400,
+                    "_speed_lap2": "【第二圈速度】通过第一扇门后基础速度切换为此值。配合speed_pd自动匹配PD参数。推荐与start_speed一致或更高",
+
+                    "score_threshold": 0.7,
+                    "_score_threshold": "【置信度阈值】检测score<此值的go_and_stop/door直接忽略。独立于YOLO全局conf_threshold。0=不过滤(兼容旧行为)。推荐0.3~0.6",
+
+                    "first_lap_keep_left_enable": false,
+                    "_first_lap_keep_left_enable": "【第一圈靠左开关】第一扇门通过前保持靠左行驶。发车阶段靠左避开赛道中间障碍物。推荐发车靠左时开启",
+                    "first_lap_offset_ratio": 0.0,
+                    "_first_lap_offset_ratio": "【第一圈靠左偏移比例】sideline偏移比例。0=最左边缘，0.5=居中。配合offset_range=1.0时有效范围为[-0.5,1.5]。推荐0.0~0.2",
+
+                    "first_lap_coin_pickup_enable": true
+                }
+            },
+            "no_obstacle_boost": {
+                "_说明": "===== 无障碍加速功能 =====",
+                "_功能": "视野中没有汽车和行人时，通过 setBaseSpeed() 切换到 boost_speed",
+                "_原理": "修改 DecisionContext.currentBaseSpeed（traffic_light / speed_limit 已移除，无 speedFactor 乘法链）。切换时自动调用 matchSpeedPD() 刷新 PD 参数",
+                "_计算": "最终速度即 boost_speed。例：boost_speed=100 → 最终速度=100",
+                "enable": false,
+                "_enable": "【总开关】true=启用无障碍加速，false=保持原有速度逻辑",
+                "boost_speed": 900,
+                "_boost_speed": "【目标速度】无障碍时直接设置的基础速度值。配合 speed_pd 自动匹配 PD 参数。推荐略高于正常速度"
+            },
+            "start_speed": 1000,
+            "_start_speed": "【起步速度】发车阶段的基础速度值，通过第一扇门后切换为speed_lap2。推荐与speed_lap2一致",
+            "startup_ramp_duration_ms": 2000,
+            "_startup_ramp_duration_ms": "【起步缓加速时长】发车阶段从0线性加速到start_speed的时长(毫秒)。0=立即到目标速度(关闭缓加速)。推荐1000~3000"
+        },
+        "show_frame": {
+            "enable": true,
+            "window": {
+                "enable": false
+            },
+            "save": {
+                "enable": false,
+                "save_dir": "./output/",
+                "save_fps": 30
+            },
+            "stream": {
+                "enable": true,
+                "target_ip": "192.168.10.32",
+                "target_port": 9008,
+                "jpeg_quality": 50,
+                "_说明": "分片协议发送，quality=50 约 20-50KB/帧单包即可；quality=100 时分片传输。端口与 tools/monitor CAR_VIDEO_LISTEN_PORT 一致"
+            }
+        },
+        "udp_receiver": {
+            "enable": false,
+            "ip": "0.0.0.0",
+            "port": 9005,
+            "buffer_size": 2048,
+            "recv_timeout_ms": 100
+        },
+        "sign_recognition": {
+            "_说明": "===== 路牌识别线程 =====",
+            "_原理": "阻塞等待signImageQueue中的路牌裁剪图像→OCR占位→调用LLM API→解析Y/N→写入共享状态",
+            "_注意": "api_key从env.json读取。OpenAI客户端在识别线程内持久化复用，避免多次curl_global_cleanup",
+            "enable": true,
+
+            "base_url": "https://qianfan.baidubce.com/v2/",
+            "_base_url": "【API基础URL】大模型API的基础地址，兼容OpenAI格式接口(千帆/通义千问等)",
+
+            "model": {
+                "active": 0,
+                "list": [
+                    "ernie-4.5-turbo-32k",
+                    "",
+                    ""
+                ]
+            },
+            "_model": "【模型名称】{\"active\": 0, \"list\": [...]} — active 指定当前使用的模型在 list 中的下标。预填多个模型名，运行时只需改 active 即可切换",
+
+            "system_prompt": "../prompt.md",
+            "_system_prompt": "【系统提示词】发送给大模型的系统指令。要求仅输出Y或N",
+
+            "user_prompt_prefix": "",
+            "_user_prompt_prefix": "【用户提示词前缀】OCR识别文字前拼接的提示文本",
+
+            "placeholder_text": "直道通行",
+            "_placeholder_text": "【OCR占位文字】OCR未启用或初始化失败时的固定替代字符串，用于测试大模型API调用流程",
+
+            "debug_mode": false,
+            "_debug_mode": "【OCR调试模式】true=跳过LLM调用，持续OCR识别并保存原始路牌图+标注图。文件名: ocr_<时间戳>_<识别文字>.png。此模式下不设置signRecognitionDone，车辆持续停车+持续推送帧",
+
+            "ocr_collect_frames": 1,
+            "_ocr_collect_frames": "【OCR采集帧数】发LLM前采集多少帧OCR结果合并。1=每帧单独发（旧行为），>1=多帧合并提高识别鲁棒性。推荐1~5",
+
+            "max_tokens": 128,
+            "_max_tokens": "【最大Token数】大模型API的max_tokens参数，控制回复长度。Y/N识别任务仅需1~2token，但留有思考余量。推荐32~128",
+
+            "max_retry_rounds": 1,
+            "_max_retry_rounds": "【最大重试轮数】LLM响应中连续未找到Y/N的轮数超过此值后，默认选左道(N)。1=首轮失败即默认左道。推荐1~5",
+
+            "request_timeout_ms": 5000,
+            "_request_timeout_ms": "【请求总超时(ms)】单次大模型API请求(含连接/发送/等待响应)的总超时。超过视为该key本轮失败。0=不限制(保持旧行为)。多key并发时各key独立超时。推荐3000~10000",
+
+            "connect_timeout_ms": 2000,
+            "_connect_timeout_ms": "【连接超时(ms)】TCP连接阶段超时，单独限制建连耗时。0=不限制。推荐1000~5000",
+
+            "ocr": {
+                "_说明": "===== OCR 引擎配置（PaddleOCR RKNN 两阶段推理） =====",
+                "_原理": "Stage1 det.rknn（文字检测 480x480）→ Stage2 rec.rknn（文字识别 48x320）→ CTC贪心解码",
+                "_用途": "替换 placeholder_text，对路牌裁剪图像执行真实 OCR 识别，结果送入 LLM 判断方向",
+                "enable": true,
+                "_enable": "true=启用真实OCR识别，false=回退到placeholder_text占位",
+
+                "det_model_path": "../models/ocr/det.rknn",
+                "_det_model_path": "文字检测模型路径",
+
+                "rec_model_path": "../models/ocr/rec.rknn",
+                "_rec_model_path": "文字识别模型路径",
+
+                "dict_path": "../models/ocr/ppocr_keys_v1.txt",
+                "_dict_path": "识别字符字典路径（ppocr_keys_v1.txt）",
+
+                "det_thresh": 0.3,
+                "_det_thresh": "【检测阈值】0~1，越小检出越多文字区域。推荐0.2~0.5",
+
+                "det_min_area": 100,
+                "_det_min_area": "【最小文字区域面积】过滤小噪点(px²)。推荐50~200",
+
+                "det_box_expand": 1.5,
+                "_det_box_expand": "【检测框外扩比例】0=不扩，0.05=放大5%给rec更多上下文",
+
+                "det_core": 0,
+                "_det_core": "【检测NPU核心】det模型绑定的NPU核心(0/1/2)",
+
+                "rec_core": 1,
+                "_rec_core": "【识别NPU核心】rec模型绑定的NPU核心(0/1/2)",
+
+                "debug_visualize": false,
+                "_debug_visualize": "【调试可视化】true=每次OCR识别保存检测框标注图到debug_output_dir（标注框不含文字，文字在文件名中）",
+
+                "debug_output_dir": "debug/ocr",
+                "_debug_output_dir": "【调试输出目录】debug_visualize=true或debug_mode=true时图片保存路径",
+
+                "preprocess_enable": false,
+                "_preprocess_enable": "【预处理开关】true=对路牌图像做HSV S通道颜色过滤提取白字，去除蓝色背景",
+                "preprocess_s_max": 100,
+                "_preprocess_s_max": "【白色最大饱和度(0~255)】白字S≈0，蓝底S>100。晴天反光可调至80~100",
+                "preprocess_blur_size": 0,
+                "_preprocess_blur_size": "【S通道高斯模糊核大小】奇数，0=不模糊。平滑蒙版边缘"
+            }
+        },
+        "web_monitor": {
+            "_comment": "UDP 监视器服务，单线程监听 control/get_pid/set_pid 命令。control 无回复，get_pid/set_pid 按来源地址回复。端口需与 tools/monitor/config.py 中 CAR_UDP_SEND_PORT 一致",
+            "enable": false,
+            "listen_port": 9011
+        },
+        "camera_setup": {
+            "_说明": "启动计时 lock_delay_ms 毫秒后：冻结(SIGSTOP) rkaiq_3A 进程(RK sensor 无硬件自动曝光，AE 由该进程软件实现)+ 锁定 device_path 摄像头当前曝光值。冻结而非杀死：杀进程会断开与采集进程的协作连接导致采集卡死画面灰。发送信号需 root/CAP_KILL(程序以 root 运行)。冻结期间 AWB 也随之固定。注意：曝光控件在 sensor subdev 上(本板为 /dev/v4l-subdev2)。程序退出时自动解冻(SIGCONT)恢复自动曝光。摄像头设备列表在程序启动早期无条件打印(app.cpp)。锁定失败仅打印警告，不影响主流程",
+            "enable": true,
+            "device_path": "/dev/v4l-subdev2",
+            "lock_delay_ms": 1000,
+            "freeze_3a_service": true
+        }
+    },
+    "control": {
+        "mode": "pd",
+        "pd": {
+            "_说明": "PD增益 + 采样率 已移至 speed_pd 表，此处仅保留非速度相关参数",
+            "error_filter_alpha": 0.7
+        },
+        "speed_pd": [
+            {"speed": 600, "kp": 0.5, "kp2": 0.0045, "kd": 0.037, "near_rate": 0.675, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.2},
+            {"speed": 800, "kp": 0.3, "kp2": 0.001, "kd": 0.036, "near_rate": 0.65, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.0},
+            {"speed": 900, "kp": 0.3, "kp2": 0.00098, "kd": 0.0375, "near_rate": 0.65, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.0},
+            {"speed": 1000, "kp": 0.288, "kp2": 0.00085, "kd": 0.0388, "near_rate": 0.65, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.0},
+            {"speed": 1100, "kp": 0.25, "kp2": 0.0006, "kd": 0.04, "near_rate": 0.65, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.0},
+            {"speed": 1200, "kp": 0.215, "kp2": 0.00055, "kd": 0.0375, "near_rate": 0.64, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.42},
+            {"speed": 1300, "kp": 0.2, "kp2": 0.000475, "kd": 0.035, "near_rate": 0.6, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.42},
+            {"speed": 1400, "kp": 0.19, "kp2": 0.00045, "kd": 0.032, "near_rate": 0.57, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.45},
+            {"speed": 1500, "kp": 0.19, "kp2": 0.000438, "kd": 0.03, "near_rate": 0.57, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.45},
+            {"speed": 1600, "kp": 0.195, "kp2": 0.00044, "kd": 0.028, "near_rate": 0.57, "far_rate": 0.50, "far_weight": 0.0, "curve_coeff": 0, "rotate_k": 0.45}
+
+        ]
+    },
+    "record_analyze": {
+        "enable": true,
+        "dir": "/home/orangepi/Desktop/setupUI_1.0.9K/setupUI1.0.9K/dist"
+    }
+}

@@ -1,0 +1,10 @@
+ban
+car
+coin
+door
+go_and_stop
+human
+sign
+speed
+stone
+traffif_light

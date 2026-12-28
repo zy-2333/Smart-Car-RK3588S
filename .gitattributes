@@ -1,0 +1,6 @@
+# Preserve the archived sources byte-for-byte, including mixed encodings.
+* -text
+*.rknn binary
+*.png binary
+*.jpg binary
+*.jpeg binary

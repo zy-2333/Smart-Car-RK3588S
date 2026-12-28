@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>历史记录 - Smart Car Control Panel</title>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --panel: #1a1a2e;
+    --header: #16213e;
+    --accent: #0f3460;
+    --text: #d0d0e0;
+    --ok: #27ae60;
+    --radius: 6px;
+    --gap: 8px;
+    --topbar-h: 38px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', 'PingFang SC', sans-serif;
+  }
+
+  .topbar {
+    height: var(--topbar-h);
+    display: flex; align-items: center; gap: 12px;
+    padding: 0 14px; background: var(--header);
+    font-size: 0.9rem; font-weight: 500; flex-shrink: 0;
+  }
+  .spacer { flex: 1; }
+
+  button {
+    padding: 5px 14px; border: none; border-radius: 4px;
+    font-size: 0.8rem; cursor: pointer; color: #fff;
+    transition: background 0.15s;
+  }
+  .btn-back { background: #2980b9; }
+  .btn-back:hover { background: #3498db; }
+
+  /* ======== 主布局：左文件列表 + 右播放器 ======== */
+  .history-grid {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    grid-template-rows: 1fr;
+    gap: var(--gap);
+    padding: var(--gap);
+    height: calc(100vh - var(--topbar-h));
+  }
+
+  /* ---- 左侧文件列表 ---- */
+  .file-panel {
+    background: var(--panel); border-radius: var(--radius);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .file-header {
+    padding: 8px 12px; background: var(--accent);
+    font-size: 0.8rem; font-weight: 600; flex-shrink: 0;
+  }
+  #file-list {
+    list-style: none; overflow-y: auto; flex: 1; min-height: 0;
+  }
+  #file-list li {
+    padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.05);
+    cursor: pointer; font-size: 0.78rem; line-height: 1.4;
+  }
+  #file-list li:hover { background: rgba(255,255,255,0.06); }
+  #file-list li.selected { background: var(--accent); color: #fff; }
+  #file-list li .fname { font-weight: 600; word-break: break-all; }
+  #file-list li .fmeta { color: #889; font-size: 0.7rem; }
+  #file-list li.selected .fmeta { color: #bcd; }
+  #file-list .empty-hint {
+    padding: 20px 12px; color: #889; font-size: 0.8rem;
+    text-align: center; cursor: default;
+  }
+  #file-list .empty-hint:hover { background: transparent; }
+
+  /* ---- 右侧播放器 ---- */
+  .player-panel {
+    background: var(--panel); border-radius: var(--radius);
+    display: flex; flex-direction: column; min-height: 0; min-width: 0;
+  }
+  .video-box {
+    background: #000; margin: var(--gap);
+    border-radius: var(--radius); overflow: hidden;
+    flex: 1; min-height: 0; position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .video-box video {
+    width: 100%; height: 100%; object-fit: contain; display: block;
+  }
+  .video-box .hint {
+    position: absolute; color: #667; font-size: 1rem; pointer-events: none;
+  }
+
+  /* ---- 自定义控制条（页面自身 DOM，键盘事件正常冒泡）---- */
+  .controls {
+    padding: 0 var(--gap) var(--gap) var(--gap);
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  }
+  .btn-play {
+    width: 44px; height: 32px; padding: 0;
+    background: var(--ok); font-size: 0.9rem; flex-shrink: 0;
+  }
+  .btn-play:hover { background: #2ecc71; }
+  .btn-fullscreen {
+    padding: 5px 10px; font-size: 0.85rem; flex-shrink: 0;
+    background: #2c3e50; color: #abc;
+  }
+  .btn-fullscreen:hover { background: #34495e; }
+  #seek-bar {
+    flex: 1; min-width: 0; accent-color: var(--ok);
+  }
+  #time-info {
+    font-size: 0.75rem; color: #99a; font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  .speed-group {
+    display: flex; gap: 4px; flex-shrink: 0;
+  }
+  .speed-group button {
+    padding: 4px 8px; font-size: 0.72rem;
+    background: #2c3e50; color: #abc;
+  }
+  .speed-group button:hover { background: #34495e; }
+  .speed-group button.active { background: var(--accent); color: #fff; }
+
+  @media (max-width: 800px) {
+    .history-grid { grid-template-columns: 1fr; grid-template-rows: 200px 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button class="btn-back" onclick="location.href='/'">← 返回</button>
+  <span>历史记录</span>
+  <span class="spacer"></span>
+  <span id="top-status">未打开视频</span>
+</div>
+
+<div class="history-grid">
+
+  <!-- 左侧：录像文件列表 -->
+  <div class="file-panel">
+    <div class="file-header">录像文件（recordings）</div>
+    <ul id="file-list"></ul>
+  </div>
+
+  <!-- 右侧：播放器（原生 <video> + 自定义控制条，避免 UA shadow DOM 拦截键盘事件） -->
+  <div class="player-panel">
+    <div class="video-box">
+      <video id="history-video" preload="metadata"></video>
+      <div class="hint" id="video-hint">请选择左侧录像文件</div>
+    </div>
+    <div class="controls">
+      <button class="btn-play" id="btn-play" onclick="togglePlay()">▶</button>
+      <input id="seek-bar" type="range" min="0" max="1000" value="0">
+      <span id="time-info">00:00 / 00:00</span>
+      <button class="btn-fullscreen" id="btn-fullscreen" onclick="toggleFullscreen()">⛶</button>
+      <div class="speed-group" id="speed-group"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ======== 历史记录页面逻辑（原生 <video> + 自定义控制条）========
+  const SPEEDS = [0.25, 0.5, 1.0, 2.0, 4.0];  // 倍速档位（含慢速）
+  const video = document.getElementById('history-video');
+  const hint = document.getElementById('video-hint');
+  const listEl = document.getElementById('file-list');
+  const topStatus = document.getElementById('top-status');
+  const speedGroup = document.getElementById('speed-group');
+  const btnPlay = document.getElementById('btn-play');
+  const seekBar = document.getElementById('seek-bar');
+  const timeInfo = document.getElementById('time-info');
+
+  let currentFile = null;   // 当前打开的文件名
+  let durationSec = 0;      // 当前视频总时长（秒）
+  let seeking = false;      // 进度条拖动中（避免被 timeupdate 覆盖）
+
+  // ---- 倍速按钮组 ----
+  SPEEDS.forEach(function(s) {
+    const b = document.createElement('button');
+    b.textContent = s + 'x';
+    b.dataset.speed = s;
+    b.onclick = function() { setSpeed(s); };
+    speedGroup.appendChild(b);
+  });
+  setSpeed(1.0);
+
+  // ---- 工具函数 ----
+  function fmtSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+  }
+  function fmtTimeFull(ts) {
+    const d = new Date(ts * 1000);
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+         + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  // ---- 播放/暂停 ----
+  function togglePlay() {
+    if (!video.src) return;   // 未打开视频，忽略
+    if (video.paused) {
+      video.play().catch(function() { /* 自动播放受限时忽略 */ });
+    } else {
+      video.pause();
+    }
+  }
+
+  // ---- 进度/时间显示（timeupdate 驱动，拖动中不覆盖）----
+  function updateTime() {
+    const pos = video.currentTime || 0;
+    const ratio = durationSec > 0 ? pos / durationSec : 0;
+    seekBar.value = Math.round(Math.min(1, Math.max(0, ratio)) * 1000);
+    timeInfo.textContent = fmtTime(pos) + ' / ' + fmtTime(durationSec);
+  }
+
+  // ---- 进度条（input 拖动中本地预览，change 松开后 seek）----
+  seekBar.addEventListener('input', function() {
+    seeking = true;
+    const ratio = seekBar.value / 1000;
+    timeInfo.textContent = fmtTime(ratio * durationSec) + ' / ' + fmtTime(durationSec);
+  });
+  seekBar.addEventListener('change', function() {
+    video.currentTime = (seekBar.value / 1000) * durationSec;
+    seeking = false;
+  });
+
+  // ---- 全屏 ----
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else if (video.requestFullscreen) {
+      video.requestFullscreen();
+    }
+  }
+
+  // ---- video 事件驱动 UI ----
+  video.addEventListener('loadedmetadata', function() {
+    durationSec = video.duration || 0;
+    updateTime();
+  });
+  video.addEventListener('timeupdate', function() {
+    if (!seeking) updateTime();
+  });
+  video.addEventListener('play', function() { btnPlay.textContent = '⏸'; });
+  video.addEventListener('pause', function() { btnPlay.textContent = '▶'; });
+
+  // ---- 文件列表（仅 .mp4）----
+  let renderedNames = null;   // 当前已渲染的文件名序列（变化检测，避免无谓重建）
+  let renderedCurrent = null; // 渲染时的选中文件（选中变化也需重建以更新高亮）
+  async function loadFiles() {
+    try {
+      const resp = await fetch('/api/history/files');
+      const data = await resp.json();
+      const files = data.files || [];
+      // 文件名序列与选中文件均无变化才跳过重建
+      const names = files.map(function(f) { return f.name; }).join('\u0000');
+      if (names === renderedNames && currentFile === renderedCurrent) return;
+      renderedNames = names;
+      renderedCurrent = currentFile;
+      renderFiles(files);
+    } catch(e) { console.error(e); }
+  }
+
+  function renderFiles(files) {
+    listEl.innerHTML = '';
+    if (!files.length) {
+      const li = document.createElement('li');
+      li.className = 'empty-hint';
+      li.textContent = '暂无录像文件';
+      listEl.appendChild(li);
+      return;
+    }
+    files.forEach(function(f) {
+      const li = document.createElement('li');
+      if (f.name === currentFile) li.className = 'selected';
+      li.innerHTML = '<div class="fname"></div><div class="fmeta"></div>';
+      li.querySelector('.fname').textContent = f.name;
+      li.querySelector('.fmeta').textContent = fmtSize(f.size) + ' · ' + fmtTimeFull(f.mtime);
+      li.onclick = function() { openFile(f.name); };
+      listEl.appendChild(li);
+    });
+  }
+
+  // ---- 打开文件 ----
+  async function openFile(name) {
+    currentFile = name;
+    // 加时间戳参数防止浏览器缓存旧内容
+    video.src = '/history/video/' + encodeURIComponent(name) + '?t=' + Date.now();
+    video.playbackRate = 1.0;   // 切文件后倍速复位
+    durationSec = 0;
+    seeking = false;
+    seekBar.value = 0;
+    timeInfo.textContent = '00:00 / 00:00';
+    btnPlay.textContent = '▶';
+    hint.style.display = 'none';
+    topStatus.textContent = name;
+    loadFiles();                // 重建列表以刷新选中高亮
+    try { await video.play(); } catch(e) { /* 自动播放受限时由用户手动点播放 */ }
+  }
+
+  // ---- 倍速 ----
+  function setSpeed(s) {
+    video.playbackRate = s;
+    speedGroup.querySelectorAll('button').forEach(function(b) {
+      b.classList.toggle('active', parseFloat(b.dataset.speed) === s);
+    });
+  }
+
+  // ---- 页面级快捷键（自定义控件为页面 DOM，事件正常冒泡，任意焦点生效）----
+  // Enter：原速/最慢倍速切换；空格：播放/暂停；←/→：快退/快进 1s
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();  // 防止焦点在按钮上时 Enter 误触 click
+      setSpeed(video.playbackRate === 1.0 ? 0.25 : 1.0);
+    } else if (e.code === 'Space') {
+      e.preventDefault();  // 阻止空格触发页面滚动/按钮激活
+      togglePlay();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (!video.src) return;   // 未打开视频，忽略
+      e.preventDefault();       // 阻止方向键默认行为（页面滚动/进度条原生调节）
+      const delta = (e.key === 'ArrowLeft' ? -1 : 1);
+      const target = Math.min(Math.max(video.currentTime + delta, 0),
+                              video.duration || 0);
+      video.currentTime = target;
+    }
+  });
+
+  // ---- 初始化 ----
+  loadFiles();
+  setInterval(loadFiles, 1000);   // 每 1s 自动刷新文件列表（录制中新文件自动出现）
+</script>
+</body>
+</html>

@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Car Control Panel</title>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --panel: #1a1a2e;
+    --header: #16213e;
+    --accent: #0f3460;
+    --text: #d0d0e0;
+    --danger: #c0392b;
+    --danger-h: #e74c3c;
+    --warn: #e67e22;
+    --warn-h: #f39c12;
+    --ok: #27ae60;
+    --radius: 6px;
+    --gap: 8px;
+    --topbar-h: 38px;
+    --loc-collapsed-w: 42px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', 'PingFang SC', sans-serif;
+  }
+
+  .topbar {
+    height: var(--topbar-h);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; background: var(--header);
+    font-size: 0.9rem; font-weight: 500; flex-shrink: 0;
+  }
+  .topbar .status-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    display: inline-block; margin-right: 5px; vertical-align: middle;
+  }
+  .topbar .status-dot.on { background: var(--ok); }
+  .topbar .status-dot.off { background: var(--danger); }
+
+  /* ======== Grid: 2 区域（car 主导 + loc 右侧） ======== */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.2fr auto;
+    grid-template-rows: 1fr;
+    grid-template-areas: "car loc";
+    gap: var(--gap);
+    padding: var(--gap);
+    height: calc(100vh - var(--topbar-h));
+    transition: grid-template-columns 0.25s;
+  }
+
+  /* 定位折叠：右列缩为窄条 */
+  .main-grid.loc-collapsed {
+    grid-template-columns: 1fr var(--loc-collapsed-w);
+  }
+  .main-grid.loc-collapsed .area-loc {
+    border-radius: var(--radius);
+  }
+
+  @media (max-width: 650px) {
+    .main-grid {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto;
+      grid-template-areas: "car" "loc";
+      overflow-y: auto;
+    }
+    .main-grid.loc-collapsed {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ======== 网格区域 ======== */
+  .area-car  { grid-area: car;  min-height: 0; min-width: 0; display: flex; }
+  .area-loc  { grid-area: loc;  min-height: 0; min-width: 0; position: relative; overflow: hidden; }
+
+  /* ---- 视频 ---- */
+  .video-box {
+    background: #000; border-radius: var(--radius); overflow: hidden;
+    flex: 1; min-height: 200px; display: flex; align-items: center; justify-content: center;
+  }
+  .video-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+  /* ---- 按钮 ---- */
+  button {
+    padding: 5px 14px; border: none; border-radius: 4px;
+    font-size: 0.8rem; cursor: pointer; color: #fff;
+    transition: background 0.15s;
+  }
+  .btn-q { background: var(--danger); }
+  .btn-q:hover { background: var(--danger-h); }
+  .btn-r { background: var(--warn); }
+  .btn-r:hover { background: var(--warn-h); }
+  .btn-calib { background: #2980b9; }
+  .btn-calib:hover { background: #3498db; }
+  .btn-history { background: #16a085; }
+  .btn-history:hover { background: #1abc9c; }
+
+  /* ---- 定位区域（横向折叠）---- */
+  .area-loc {
+    background: var(--panel); border-radius: var(--radius); overflow: hidden;
+  }
+  .loc-header {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 1;
+    background: var(--accent); padding: 6px 12px;
+    font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    user-select: none; flex-shrink: 0;
+  }
+  .loc-header .arrow { transition: transform 0.2s; font-size: 0.65rem; flex-shrink: 0; }
+  .loc-content {
+    --content-h: calc(100vh - var(--topbar-h) - 2 * var(--gap) - 34px - 8px);
+    --half-h:   calc((var(--content-h) - var(--gap)) / 2);
+    padding: var(--gap); padding-top: 34px;
+    box-sizing: border-box;
+    height: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--gap);
+  }
+  .loc-video-wrap {
+    height: var(--half-h);
+    aspect-ratio: 4 / 3;
+    background: #000; border-radius: 4px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .loc-video-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .loc-canvas-wrap {
+    height: var(--half-h);
+    aspect-ratio: 4 / 3;
+    background: #000; border-radius: 4px; overflow: hidden;
+    position: relative;
+  }
+  .loc-canvas-wrap canvas {
+    width: 100%; height: 100%; display: block;
+  }
+  .loc-canvas-wrap .fps-overlay {
+    position: absolute; top: 4px; left: 8px;
+    font-size: 0.85rem; color: #333; font-weight: 700;
+    pointer-events: none;
+  }
+  .pos-overlay {
+    position: absolute; top: 4px; right: 8px;
+    font-size: 0.85rem; color: #333; font-weight: 700;
+    pointer-events: none;
+  }
+
+  /* 折叠态：列宽缩窄 + 内容隐藏 */
+  .main-grid.loc-collapsed .loc-header {
+    gap: 4px; padding: 8px 3px; height: 100%;
+    writing-mode: vertical-rl; font-size: 0.75rem; border-radius: 0;
+    justify-content: center;
+  }
+  .main-grid.loc-collapsed .loc-header .arrow { transform: rotate(90deg); }
+  .main-grid.loc-collapsed .loc-header .spacer { display: none; }
+  .main-grid.loc-collapsed .loc-header button { display: none; }
+  .main-grid.loc-collapsed .loc-content { display: none; }
+
+  .spacer { flex: 1; }
+  @keyframes blink { 50% { opacity: 0.3; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span>Smart Car Control Panel</span>
+  <span style="display:flex;align-items:center;gap:12px">
+    <span id="rec-indicator" style="display:none;color:var(--danger);font-weight:700;font-size:0.8rem;">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);margin-right:4px;animation:blink 0.8s infinite;"></span>录制中
+    </span>
+    <button class="btn-q" onclick="resetMap()">重置地图</button>
+    <button class="btn-history" onclick="location.href='/history'">历史记录</button>
+    <span>
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">未连接</span>
+    </span>
+  </span>
+</div>
+
+<div class="main-grid" id="mainGrid">
+
+  <!-- 左侧整列：小车视频 -->
+  <div class="area-car">
+    <div class="video-box">
+      <img id="car-video" src="/video/car" alt="Car Video">
+    </div>
+  </div>
+
+  <!-- 右侧整列：定位渲染 -->
+  <div class="area-loc" id="area-loc">
+    <div class="loc-header" onclick="toggleLoc()">
+      <span class="arrow">&#9660;</span>
+      <span>定位渲染帧</span>
+      <span class="spacer"></span>
+      <button class="btn-calib" onclick="event.stopPropagation();sendLocCmd('calib')">Calib</button>
+      <button class="btn-r" onclick="event.stopPropagation();sendLocCmd('redetect')">Redetect</button>
+      <button class="btn-q" onclick="event.stopPropagation();sendLocCmd('quit')">Quit</button>
+    </div>
+    <div class="loc-content">
+      <div class="loc-video-wrap">
+        <img id="loc-video" src="/video/loc" alt="Location Video">
+      </div>
+      <div class="loc-canvas-wrap">
+        <canvas id="loc-canvas"></canvas>
+        <div class="fps-overlay" id="pos-fps">FPS: --</div>
+        <div class="pos-overlay" id="pos-info">x:-- z:-- | ang:--°</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ======== 状态轮询（车端在线 + 录制状态）========
+  let carOnline = false;
+
+  async function pollStatus() {
+    // ---- 车端在线检测（基于 UDP 视频流）----
+    try {
+      const resp = await fetch('/api/car/online');
+      const data = await resp.json();
+      carOnline = data.online === true;
+      updateConnectionDot();
+    } catch(e) {
+      carOnline = false;
+      updateConnectionDot();
+    }
+
+    // ---- 录制状态 ----
+    try {
+      const resp = await fetch('/api/save/status');
+      const s = await resp.json();
+      const recEl = document.getElementById('rec-indicator');
+      const carSaving = s.car && s.car.saving;
+      const locSaving = s.loc && s.loc.saving;
+      if (carSaving || locSaving) {
+        recEl.style.display = 'inline';
+        recEl.title = (carSaving ? 'Car: ' + s.car.file + '\n' : '') + (locSaving ? 'Loc: ' + s.loc.file : '');
+      } else {
+        recEl.style.display = 'none';
+      }
+    } catch(e) { /* ignore */ }
+  }
+  setInterval(pollStatus, 1000);
+  pollStatus();
+
+  function updateConnectionDot() {
+    const dot = document.getElementById('status-dot'), txt = document.getElementById('status-text');
+    dot.className = 'status-dot ' + (carOnline ? 'on' : 'off');
+    txt.textContent = carOnline ? '车端在线' : '车端离线';
+  }
+
+  function toggleLoc() {
+    document.getElementById('mainGrid').classList.toggle('loc-collapsed');
+  }
+
+  // ---- 定位控制 ----
+  async function sendLocCmd(cmd) {
+    try { const r = await (await fetch('/api/loc/'+cmd, { method:'POST' })).json(); console.log('[Loc] '+cmd, r.ok?'sent':'fail'); }
+    catch(e) { console.error(e); }
+  }
+
+  // ---- 重置地图（HTTP POST 到裁判系统，同 handle_for_ar Y 键）----
+  async function resetMap() {
+    try { const r = await (await fetch('/api/referee/reset', { method:'POST' })).json(); console.log('[Referee] reset', r.ok?'sent':'fail'); }
+    catch(e) { console.error(e); }
+  }
+
+  // ======== 定位坐标图画布 ========
+  (function() {
+    const WORLD_W = 5; // meters (x 轴, 水平向左)
+    const WORLD_H = 4; // meters (z 轴, 垂直向上)
+    const MARGIN = { top: 10, right: 18, bottom: 28, left: 38 };
+    const TRAIL_MAX = 120;
+
+    const canvas = document.getElementById('loc-canvas');
+    const ctx = canvas.getContext('2d');
+    const fpsEl = document.getElementById('pos-fps');
+    const infoEl = document.getElementById('pos-info');
+
+    let robotPos = null;        // { x, z, angle }
+    let trail = [];             // [{ x, z, angle }]
+    let lastTs = 0;
+    let recvTimestamps = [];    // for FPS
+
+    // 加载地图图片
+    const mapImg = new Image();
+    mapImg.src = '/static/map.png';
+    let mapReady = false;
+    mapImg.onload = function() { mapReady = true; drawCanvas(); };
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function cssW() { return canvas.width / (window.devicePixelRatio || 1); }
+    function cssH() { return canvas.height / (window.devicePixelRatio || 1); }
+
+    function plotRect() {
+      const cw = cssW(), ch = cssH();
+      return {
+        x: MARGIN.left,
+        y: MARGIN.top,
+        w: cw - MARGIN.left - MARGIN.right,
+        h: ch - MARGIN.top - MARGIN.bottom
+      };
+    }
+
+    function worldToPixel(wx, wz) {
+      const r = plotRect();
+      // 原点右下: x=0→右, x=WORLD_W→左; z=0→下, z=WORLD_H→上
+      const px = r.x + r.w * (1 - wx / WORLD_W);
+      const py = r.y + r.h * (1 - wz / WORLD_H);
+      return [px, py];
+    }
+
+    function drawMap() {
+      const r = plotRect();
+      if (mapReady && r.w > 0 && r.h > 0) {
+        ctx.drawImage(mapImg, r.x, r.y, r.w, r.h);
+      }
+    }
+
+    function drawGrid() {
+      const cw = cssW(), ch = cssH();
+      const r = plotRect();
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'center';
+
+      // x 轴网格线 (每 1m)
+      for (let x = 0; x <= WORLD_W; x++) {
+        const [px] = worldToPixel(x, 0);
+        ctx.beginPath();
+        ctx.moveTo(px, r.y);
+        ctx.lineTo(px, r.y + r.h);
+        ctx.stroke();
+        ctx.fillText(x.toFixed(1), px, ch - MARGIN.bottom + 16);
+      }
+      // z 轴网格线 (每 1m)
+      ctx.textAlign = 'right';
+      for (let z = 0; z <= WORLD_H; z++) {
+        const [, py] = worldToPixel(0, z);
+        ctx.beginPath();
+        ctx.moveTo(r.x, py);
+        ctx.lineTo(r.x + r.w, py);
+        ctx.stroke();
+        ctx.fillText(z.toFixed(1), MARGIN.left - 6, py + 4);
+      }
+
+      // 轴标签
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('x (m)', cw / 2, ch - 2);
+      ctx.save();
+      ctx.translate(8, ch / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('z (m)', 0, 0);
+      ctx.restore();
+
+      // 原点标注
+      const [ox, oy] = worldToPixel(0, 0);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.font = '9px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('O', ox + 4, oy - 4);
+
+      // 绘图区域边框
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+    }
+
+    function drawRobot(x, z, angle) {
+      const [px, py] = worldToPixel(x, z);
+      const rad = angle * Math.PI / 180;
+      const arrowLen = 14;
+      const dx = -Math.cos(rad) * arrowLen;
+      const dy = -Math.sin(rad) * arrowLen;
+
+      // 箭头线
+      ctx.strokeStyle = '#cc0000';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + dx, py + dy);
+      ctx.stroke();
+
+      // 圆点
+      ctx.fillStyle = '#cc0000';
+      ctx.beginPath();
+      ctx.arc(px, py, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawTrail() {
+      if (trail.length < 2) return;
+      for (let i = 1; i < trail.length; i++) {
+        const a = trail[i - 1], b = trail[i];
+        const [ax, ay] = worldToPixel(a.x, a.z);
+        const [bx, by] = worldToPixel(b.x, b.z);
+        const alpha = 0.15 + 0.6 * (i / trail.length);
+        ctx.strokeStyle = `rgba(255,120,30,${alpha.toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
+    }
+
+    function drawCanvas() {
+      const cw = cssW(), ch = cssH();
+      ctx.clearRect(0, 0, cw, ch);
+
+      // 白色背景
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cw, ch);
+
+      // 地图图片拉伸至 5x4 区域
+      drawMap();
+
+      drawGrid();
+      drawTrail();
+
+      if (robotPos) {
+        drawRobot(robotPos.x, robotPos.z, robotPos.angle);
+      }
+    }
+
+    function calcFps(ts) {
+      recvTimestamps.push(ts);
+      const cutoff = ts - 1; // 1s 窗口
+      while (recvTimestamps.length && recvTimestamps[0] <= cutoff) recvTimestamps.shift();
+      return recvTimestamps.length;
+    }
+
+    async function pollPosition() {
+      try {
+        const resp = await fetch('/api/loc');
+        const data = await resp.json();
+        if (data.pos) {
+          const x = data.pos[1], z = data.pos[0];
+          const angle = data.angle;
+          const ts = data.ts || (Date.now() / 1000);
+
+          robotPos = { x, z, angle };
+          infoEl.textContent = 'x:' + x.toFixed(2) + ' y:' + z.toFixed(2) + ' | ang:' + angle.toFixed(1) + '°';
+          if (ts !== lastTs) {
+            lastTs = ts;
+            trail.push({ x, z, angle });
+            if (trail.length > TRAIL_MAX) trail.shift();
+            const fps = calcFps(ts);
+            fpsEl.textContent = 'FPS: ' + (fps > 0 ? fps.toFixed(1) : '--');
+          }
+          drawCanvas();
+        }
+      } catch(e) { /* ignore */ }
+    }
+
+    // 初始大小 + 监听 resize
+    resizeCanvas();
+    window.addEventListener('resize', () => { resizeCanvas(); drawCanvas(); });
+
+    // 折叠/展开触发 resize
+    new ResizeObserver(() => { resizeCanvas(); drawCanvas(); }).observe(canvas.parentElement);
+
+    setInterval(pollPosition, 10);
+    drawCanvas();
+  })();
+
+</script>
+</body>
+</html>

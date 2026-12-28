@@ -1,0 +1,84 @@
+{
+    "_说明": "===== GLB纹理OCR工具配置：与可执行文件同目录部署，所有相对路径以本文件所在目录为基准解析 =====",
+    "_原理": "逐个解析目标GLB→提取纹理贴图→每张纹理单独OCR识别→结合extra_prompt.md调用LLM→返回结果追加到prompt.md尾部",
+
+    "glb_folder": "../../../example/models",
+    "_glb_folder": "【GLB文件夹】目标GLB所在文件夹（相对可执行文件目录）",
+
+    "glb_files": [
+        "RoadSignL.glb",
+        "RoadSignR.glb"
+    ],
+    "_glb_files": "【目标GLB文件名列表】按顺序逐个处理，全部处理完程序退出",
+
+    "extra_prompt_path": "../extra_prompt.md",
+    "_extra_prompt_path": "【配套提示词文件】API的system提示词，指导LLM为OCR文字生成与prompt.md示例同结构的三行文本",
+
+    "prompt_md_path": "../../../prompt.md",
+    "_prompt_md_path": "【目标文件】LLM返回文本追加到其尾部（先补换行再追加，格式与已有示例一致）",
+
+    "api": {
+        "_说明": "===== 大模型API配置（OpenAI兼容格式） =====",
+        "base_url": "https://api.deepseek.com/",
+        "_base_url": "【API基础URL】兼容OpenAI格式接口",
+
+        "api_key": "API-KEY",
+        "_api_key": "【API密钥】独立小程序直接在此配置，不依赖主程序env.json",
+
+        "model": "deepseek-v4-flash",
+        "_model": "【模型名称】",
+
+        "max_tokens": 1024,
+        "_max_tokens": "【最大Token数】控制回复长度，三行文本建议128~256",
+
+        "temperature": 0.1,
+        "_temperature": "【采样温度】越低越稳定，推荐0.1",
+
+        "thinking": true,
+        "_thinking": "【是否启用思考模式】true=启用，false=禁用",
+
+        "reasoning_effort": "high",
+        "_reasoning_effort": "【推理努力程度】low/medium/high",
+
+        "max_retry_rounds": 3,
+        "_max_retry_rounds": "【最大重试轮数】API调用失败重试次数，超过报错退出(fast fail)"
+    },
+
+    "ocr": {
+        "_说明": "===== OCR引擎配置（PaddleOCR RKNN两阶段推理，复用主程序 rknn_ocr） =====",
+        "_原理": "Stage1 det.rknn（文字检测480x480）→ Stage2 rec.rknn（文字识别48x320）→ CTC贪心解码",
+
+        "det_model_path": "../../../models/ocr/det.rknn",
+        "_det_model_path": "文字检测模型路径（相对可执行文件目录）",
+
+        "rec_model_path": "../../../models/ocr/rec.rknn",
+        "_rec_model_path": "文字识别模型路径（相对可执行文件目录）",
+
+        "dict_path": "../../../models/ocr/ppocr_keys_v1.txt",
+        "_dict_path": "识别字符字典路径（ppocr_keys_v1.txt）",
+
+        "det_thresh": 0.3,
+        "_det_thresh": "【检测阈值】0~1，越小检出越多文字区域。推荐0.2~0.5",
+
+        "det_min_area": 100,
+        "_det_min_area": "【最小文字区域面积】过滤小噪点(px²)。推荐50~200",
+
+        "det_box_expand": 1.5,
+        "_det_box_expand": "【检测框外扩比例】0=不扩，0.05=扩大5%，给识别更多上下文",
+
+        "det_core": 0,
+        "_det_core": "【检测模型NPU核心】0/1/2",
+
+        "rec_core": 1,
+        "_rec_core": "【识别模型NPU核心】0/1/2",
+
+        "preprocess_enable": false,
+        "_preprocess_enable": "【S通道白字预处理】true=HSV S通道提取白字去除底色（蓝底白字路牌贴图建议开启），纹理贴图背景复杂时保持false",
+
+        "preprocess_s_max": 60,
+        "_preprocess_s_max": "【白色最大饱和度】0~255，白字通常S<30，蓝底S>100",
+
+        "preprocess_blur_size": 3,
+        "_preprocess_blur_size": "【S通道高斯模糊核】奇数，0=不模糊"
+    }
+}

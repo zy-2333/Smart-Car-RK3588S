@@ -1,0 +1,146 @@
+/*********************************************************************************************************************
+* TC264 Opensourec Library 即（TC264 开源库）是一个基于官方 SDK 接口的第三方开源库
+* Copyright (c) 2022 SEEKFREE 逐飞科技
+*
+* 本文件是 TC264 开源库的一部分
+*
+* TC264 开源库 是免费软件
+* 您可以根据自由软件基金会发布的 GPL（GNU General Public License，即 GNU通用公共许可证）的条款
+* 即 GPL 的第3版（即 GPL3.0）或（您选择的）任何后来的版本，重新发布和/或修改它
+*
+* 本开源库的发布是希望它能发挥作用，但并未对其作任何的保证
+* 甚至没有隐含的适销性或适合特定用途的保证
+* 更多细节请参见 GPL
+*
+* 您应该在收到本开源库的同时收到一份 GPL 的副本
+* 如果没有，请参阅<https://www.gnu.org/licenses/>
+*
+* 额外注明：
+* 本开源库使用 GPL3.0 开源许可证协议 以上许可申明为译文版本
+* 许可申明英文版在 libraries/doc 文件夹下的 GPL3_permission_statement.txt 文件中
+* 许可证副本在 libraries 文件夹下 即该文件夹下的 LICENSE 文件
+* 欢迎各位使用并传播本程序 但修改内容时必须保留逐飞科技的版权声明（即本声明）
+*
+* 文件名称          cpu0_main
+* 公司名称          成都逐飞科技有限公司
+* 版本信息          查看 libraries/doc 文件夹内 version 文件 版本说明
+* 开发环境          ADS v1.10.2
+* 适用平台          TC264D
+* 店铺链接          https://seekfree.taobao.com/
+*
+* 修改记录
+* 日期              作者                备注
+* 2022-09-15       pudding            first version
+********************************************************************************************************************/
+#include "zf_common_headfile.h"
+#pragma section all "cpu0_dsram"
+// 将本语句与#pragma section all restore语句之间的全局变量都放在CPU0的RAM中
+
+#include "variable.h"
+
+// 本例程是开源库空工程 可用作移植或者测试各类内外设
+// 本例程是开源库空工程 可用作移植或者测试各类内外设
+// 本例程是开源库空工程 可用作移植或者测试各类内外设
+
+// **************************** 代码区域 ****************************
+int core0_main(void)
+{
+    clock_init();                   // 获取时钟频率<务必保留>
+    // debug_init();                // 初始化默认调试串口
+
+    // 此处编写用户代码 例如外设初始化代码等
+
+    test_uart_init();
+    com_uart_init();
+
+    encoder_init();
+    imu660ra_init();
+
+    motor_init();
+    servo_motor_init();
+
+    ring_buffer_init(&uart_parser_rb, uart_parser_rb_buffer, RB_SIZE);
+    uart_parser_init(&uart_parser);
+
+    pid_init(&pid_lv, 12, 1.8, 0.1, 20000, 2000);
+    pid_init(&pid_rv, 12, 1.8, 0.1, 20000, 2000);
+    // pid_init(&pid_yaw, 0.8, 0, 0.01, 20000, 2000);
+
+
+
+    pit_ms_init(CCU60_CH0, 10);
+    pit_ms_init(CCU60_CH1, 10);
+
+    // 此处编写用户代码 例如外设初始化代码等
+
+    cpu_wait_event_ready();         // 等待所有核心初始化完毕
+    while (TRUE)
+    {
+        // 此处编写需要循环执行的代码
+
+
+
+        // 此处编写需要循环执行的代码
+    }
+}
+
+IFX_INTERRUPT(cc60_pit_ch0_isr, 0, CCU6_0_CH0_ISR_PRIORITY)
+{
+    interrupt_global_enable(0);                     // 开启中断嵌套
+    pit_clear_flag(CCU60_CH0);
+
+    encoder_get();
+    imu660ra_get_gyro();
+    imu660ra_get_acc();
+
+    //motor_control(2000, 2000);
+    motor_pid(target_v);
+    servo_motor_control(target_yaw);
+
+    self_location();
+
+    uart_printf(COM_UART_INDEX, "%f,%f,%f\r\n", localization.x, localization.y, localization.yaw);
+
+//    static float32 meter = 0;
+//    meter += v_trans(encoder_left_res);
+//
+//    static float32 yaw_int = 0;
+//    if(fabs(yaw_trans(imu660ra_gyro_z)) > 0.005){
+//        yaw_int += yaw_trans(imu660ra_gyro_z);
+//    }
+//
+//    printf("%f,%f,%f,%f\r\n", meter, v_trans(encoder_left_res), v_trans(encoder_right_res), yaw_int); // imu660ra_acc_x, imu660ra_acc_y, imu660ra_acc_z
+
+}
+
+IFX_INTERRUPT(cc60_pit_ch1_isr, 0, CCU6_0_CH1_ISR_PRIORITY)
+{
+    interrupt_global_enable(0);                     // 开启中断嵌套
+    pit_clear_flag(CCU60_CH1);
+
+    uart_parser_feed_from_rb(&uart_parser_rb, &uart_parser);
+    uart_parser_check(&uart_parser);
+
+}
+
+IFX_INTERRUPT(uart0_rx_isr, 0, UART0_RX_INT_PRIO)
+{
+    interrupt_global_enable(0);                     // 开启中断嵌套
+
+#if DEBUG_UART_USE_INTERRUPT                        // 如果开启 debug 串口中断
+        debug_interrupr_handler();                  // 调用 debug 串口接收处理函数 数据会被 debug 环形缓冲区读取
+#endif                                              // 如果修改了 DEBUG_UART_INDEX 那这段代码需要放到对应的串口中断去
+
+}
+
+IFX_INTERRUPT(uart2_rx_isr, 0, UART2_RX_INT_PRIO)
+{
+    interrupt_global_enable(0);                     // 开启中断嵌套
+    // wireless_module_uart_handler();              // 无线模块统一回调函数
+
+    ring_buffer_write_from_uart(COM_UART_INDEX, &uart_parser_rb);
+
+}
+
+#pragma section all restore
+// **************************** 代码区域 ****************************
