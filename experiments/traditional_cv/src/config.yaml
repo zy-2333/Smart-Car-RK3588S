@@ -1,0 +1,161 @@
+# ==========================================================
+# 传统CV道路/背景分界点配置
+#
+# 【先改这两块】
+# 1) 输入输出路径：input / output
+# 2) 核心数字参数：boundary（尤其是 gray_dp 相关）
+#
+# 跑法：/usr/bin/python3 src/boundary_pipeline.py --config src/config.yaml
+# ==========================================================
+
+# -------------------- 输入路径修改区 --------------------
+input:
+  # 输入图片路径（glob）
+  dataset_glob: "datasets/images/*.jpg"
+  # 处理分辨率（越大越精细，越慢）
+  resize_width: 640
+  resize_height: 360
+
+# -------------------- ROI修改区 --------------------
+roi:
+  # 仅处理下半部分，减少计算。0.55 表示保留下方 45%
+  y_start_ratio: 0.55
+
+# -------------------- 历史IPM参数--------------------
+ipm:
+  enable: false
+  # 透视源点（按 resize 后分辨率定义）
+  # 顺序：左上、右上、右下、左下
+  src_points:
+    - [381, 6]
+    - [521, 11]
+    - [378, 128]
+    - [185, 130]
+  # 透视目标点
+  dst_points:
+    - [160, 0]
+    - [480, 0]
+    - [480, 359]
+    - [160, 359]
+
+threshold:
+  clahe_clip_limit: 2.0
+  clahe_tile_grid: 8
+
+  hls_l_min: 130
+  hls_l_max: 255
+  hls_s_min: 40
+  hls_s_max: 255
+
+  hsv_v_min: 160
+  hsv_v_max: 255
+
+  sobel_kernel: 3
+  sobel_x_min: 30
+  sobel_x_max: 255
+
+morphology:
+  open_kernel: 3
+  close_kernel: 5
+
+search:
+  nwindows: 9
+  margin: 55
+  minpix: 35
+  search_band: 60
+  min_lane_pixels: 450
+  max_history: 8
+  single_line_as_center: true
+
+# -------------------- 核心调参区（重点） --------------------
+boundary:
+  # 模式：gray_dp（灰度 + 动态规划，推荐）
+  mode: gray_dp
+
+  # 灰度边缘阈值（太乱就提高，太少就降低）
+  canny_low: 35
+  canny_high: 120
+
+  # LAB道路掩膜回退阈值（越小越严格）
+  road_dist_thr: 3.1
+
+  # 搜索/跟踪参数
+  search_band_px: 70
+  track_penalty: 0.20
+  row_step: 2
+
+  # 上方忽略比例（越大越少看远处）
+  top_ratio: 0.08
+
+  # 车道宽度约束（像素）
+  min_lane_width_px: 55
+  max_lane_width_px: 320
+
+  # 最少有效行和置信度
+  min_valid_rows: 45
+  min_confidence: 0.35
+
+  # 拟合阶数（仅用于数值，不用于画线）
+  smooth_history: 1
+  fit_order: 3
+  use_temporal: false
+
+  # 几何先验（防止贴边）
+  side_margin_px: 12
+  prior_half_width_top: 90
+  prior_half_width_bottom: 220
+
+  # Gray-DP 关键参数
+  # dp_edge_weight + dp_canny_weight 建议和为 1.0
+  dp_edge_weight: 0.78
+  dp_canny_weight: 0.22
+  # 相邻行最大位移（弯道大可加大）
+  dp_max_shift: 10
+  # 平滑惩罚（大一点更稳，小一点更灵活）
+  dp_smooth_penalty: 0.12
+
+# -------------------- boundary专用IPM（当前未启用） --------------------
+boundary_ipm:
+  enable: false
+  # 这里是 ROI 坐标系下的点（不是整图）
+  src_points:
+    - [381, 6]
+    - [521, 11]
+    - [378, 128]
+    - [185, 130]
+  # ROI 高度约为 360 * (1 - y_start_ratio) ≈ 162，因此 y 建议在 [0,161]
+  dst_points:
+    - [170, 0]
+    - [470, 0]
+    - [470, 161]
+    - [170, 161]
+
+control:
+  y_ref_ratio: 0.85
+  pixel_to_meter_x: 0.0025
+  pixel_to_meter_y: 0.01
+
+# -------------------- 输出路径修改区 --------------------
+output:
+  save_debug: true
+  # 主输出路径（识别结果图）
+  debug_dir: "output/boundary"
+  # 边界点坐标 txt 输出目录
+  points_dir: "output/boundary_points"
+  route_only: false
+  route_binary: false
+  draw_route: false
+  draw_text: false
+
+  # 点显示参数
+  points_only: true
+  point_radius: 4
+  point_step: 6
+  boundary_unified: true
+  # 点颜色（BGR）：[0,0,255] = 红色
+  boundary_color_bgr: [0, 0, 255]
+
+  # 过滤竖直连续点（去掉竖直伪检）
+  remove_vertical_runs: true
+  vertical_dx_thresh: 1
+  vertical_min_run: 10

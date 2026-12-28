@@ -1,0 +1,15 @@
+# Merged dataset (part1 + part2)
+path: E:\Smart_Car_Race\Smart_Car_Race\obj_detection_yolov8\datasets\merged
+train: images/train
+val: images/val
+
+names:
+  0: human
+  1: car
+  2: coin
+  3: traffic_light
+  4: go_and_stop
+  5: speed
+  6: ban
+  7: door
+  8: stone

@@ -1,0 +1,19 @@
+<launch>
+  <!--
+    功能：使用新训练的 road_unet_224_int8.rknn 启动分割节点
+    可修改参数：model_path / threshold / input_topic / output_topic
+  -->
+  <arg name="model_path" default="/home/joe/桌面/Unet/data/artifacts/road_unet/road_unet_224_int8.rknn" />
+  <arg name="threshold" default="0.5" />
+  <arg name="input_topic" default="/image_rect_color" />
+  <arg name="output_topic" default="/mask" />
+
+  <node pkg="rknn_pkg" type="unet_ros_node.py" name="unet_ros_node" output="screen">
+    <param name="model_path" value="$(arg model_path)" />
+    <param name="threshold" value="$(arg threshold)" />
+    <param name="target" value="rk3588" />
+    <param name="device_id" value="0" />
+    <param name="input_topic" value="$(arg input_topic)" />
+    <param name="output_topic" value="$(arg output_topic)" />
+  </node>
+</launch>
