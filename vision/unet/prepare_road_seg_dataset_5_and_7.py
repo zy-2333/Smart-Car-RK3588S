@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 import cv2, numpy as np
 
-OUTPUT_ROOT = Path('/home/joe/桌面/Unet/data/road_dataset_5_and_7')
+OUTPUT_ROOT = Path(__file__).resolve().parents[0] / 'data/road_dataset_5_and_7'
 TRAIN_RATIO, VAL_RATIO, TEST_RATIO = 0.70, 0.15, 0.15
 RANDOM_SEED = 42
 IMAGE_SUFFIXES = {'.jpg', '.jpeg', '.png'}
@@ -17,8 +17,8 @@ MASK_SUFFIXES = {'.png'}
 
 # 两个数据源的配置：(名称前缀, 图像目录, 掩码目录)
 SOURCES: List[Tuple[str, Path, Path]] = [
-    ('7_4', Path('/home/joe/桌面/Unet/data/7_4_data/images'), Path('/home/joe/桌面/Unet/data/7_4_data/labels')),
-    ('5_1', Path('/home/joe/桌面/Unet/data/new_data_5_1/JPEGImages'), Path('/home/joe/桌面/Unet/data/new_data_5_1/SegmentationClass')),
+    ('7_4', Path(__file__).resolve().parents[0] / 'data/7_4_data/images', Path(__file__).resolve().parents[0] / 'data/7_4_data/labels'),
+    ('5_1', Path(__file__).resolve().parents[0] / 'data/new_data_5_1/JPEGImages', Path(__file__).resolve().parents[0] / 'data/new_data_5_1/SegmentationClass'),
 ]
 
 @dataclass

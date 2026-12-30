@@ -4,6 +4,8 @@
 
 检测器负责在一帧中同时定位车辆、行人、路牌、金币等元素。每个框使用图像像素坐标，后续决策会结合道路中线判断目标位于哪一侧、距离是否需要触发避让。
 
+[COCO 转换](tools/convert_to_coco.py)、[ONNX 检查](tools/test_onnx_inference.py)和 [RKNN 转换](convert_rknn.py)按当前目录定位数据与模型。复现历史流程时请先核对[外部训练框架和导出补丁](pipeline/)。
+
 ## 三套标签的区别
 
 早期 [pipeline](pipeline/) 脚本默认 7 类。后续 [训练配置](configs/) 使用 10 类，归档的[训练侧标签表](label_list.txt)和[车端标签表](../../vehicle/Smart-Car-RK3588S-Final/models/ppyoloe_s/label_list.txt)有三行不同。下表按从 0 开始的输出通道排列。

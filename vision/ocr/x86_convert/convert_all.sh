@@ -3,7 +3,7 @@
 
 set -e
 
-VENV_PATH="/home/joe/桌面/Smart_car_race/Yolov8_Image_Segmentation/.venv_rknn220"
+VENV_PATH="${VENV_PATH:-$HOME/.venv_rknn220}"
 
 echo "========================================="
 echo "PaddleOCR → RKNN 一键转换"

@@ -3,8 +3,8 @@
 import csv
 from pathlib import Path
 
-LOG = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_5_and_7_20260704/train_log.csv')
-DONE = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_5_and_7_20260704/TRAINING_DONE.flag')
+LOG = Path(__file__).resolve().parents[0] / 'data/artifacts/road_unet_5_and_7_20260704/train_log.csv'
+DONE = Path(__file__).resolve().parents[0] / 'data/artifacts/road_unet_5_and_7_20260704/TRAINING_DONE.flag'
 
 if DONE.exists():
     print('训练已完成')

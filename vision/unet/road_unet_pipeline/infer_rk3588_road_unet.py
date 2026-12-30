@@ -31,9 +31,9 @@ import numpy as np
 # 修改区：默认路径与参数
 # ==============================
 
-DEFAULT_RKNN_PATH = Path('/home/joe/桌面/Unet/data/artifacts/road_unet/road_unet_224_int8.rknn')
-DEFAULT_IMAGE_PATH = Path('/home/joe/桌面/Unet/data/road_dataset/images/test')
-DEFAULT_OUTPUT_DIR = Path('/home/joe/桌面/Unet/data/artifacts/road_unet/infer_outputs')
+DEFAULT_RKNN_PATH = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet/road_unet_224_int8.rknn'
+DEFAULT_IMAGE_PATH = Path(__file__).resolve().parents[1] / 'data/road_dataset/images/test'
+DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet/infer_outputs'
 
 INPUT_SIZE = 224
 THRESHOLD = 0.5

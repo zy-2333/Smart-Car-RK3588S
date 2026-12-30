@@ -6,9 +6,9 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-onnx_path = Path('/home/joe/桌面/Unet/data/artifacts/road_unet/road_unet_224.onnx')
-input_dir = Path('/home/joe/桌面/Unet/data/images')
-out_dir = Path('/home/joe/桌面/Unet/data/images/outputs')
+onnx_path = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet/road_unet_224.onnx'
+input_dir = Path(__file__).resolve().parents[1] / 'data/images'
+out_dir = Path(__file__).resolve().parents[1] / 'data/images/outputs'
 out_dir.mkdir(parents=True, exist_ok=True)
 
 mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)

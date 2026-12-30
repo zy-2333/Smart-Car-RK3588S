@@ -21,8 +21,8 @@ from pathlib import Path
 from PIL import Image
 
 # ========== 配置 ==========
-DATA_DIR = "/home/joe/桌面/PPyoloe/data"
-OUTPUT_DIR = "/home/joe/桌面/PPyoloe/data_coco"
+DATA_DIR = str(Path(__file__).resolve().parents[1] / "data")
+OUTPUT_DIR = str(Path(__file__).resolve().parents[1] / "data_coco")
 VAL_RATIO = 0.15
 RANDOM_SEED = 42
 

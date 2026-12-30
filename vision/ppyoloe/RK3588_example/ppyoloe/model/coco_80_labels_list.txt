@@ -1,7 +1,0 @@
-ban
-coin
-door
-go_and_stop
-speed
-stone
-traffic_light

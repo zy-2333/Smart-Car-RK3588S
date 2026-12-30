@@ -21,9 +21,9 @@ import numpy as np
 # 修改区
 # ==============================
 
-SRC_IMAGE_DIR = Path('/home/joe/桌面/Unet/data/7_3/images')
-SRC_MASK_DIR = Path('/home/joe/桌面/Unet/data/7_3/labels')
-OUTPUT_ROOT = Path('/home/joe/桌面/Unet/data/road_dataset_7_3')
+SRC_IMAGE_DIR = Path(__file__).resolve().parents[0] / 'data/7_3/images'
+SRC_MASK_DIR = Path(__file__).resolve().parents[0] / 'data/7_3/labels'
+OUTPUT_ROOT = Path(__file__).resolve().parents[0] / 'data/road_dataset_7_3'
 
 TRAIN_RATIO = 0.70
 VAL_RATIO = 0.15

@@ -87,3 +87,26 @@ calib_dataset*.txt
 vision/ocr/rk_test_ocr/models/
 vision/unet/rk_test/images/
 vision/unet/rk_test/model/
+
+
+# External dependencies and local SDK workspaces
+/vendor/
+/vehicle/Smart-Car-RK3588S-Final/third_party/
+/localization/apriltag/
+/localization/include/nlohmann/
+/embedded/tc264-base/
+/embedded/RemoteCtrl_HotRC/
+/embedded/**/libraries/
+/embedded/**/Debug/
+/embedded/**/zf_*.c
+/embedded/**/zf_*.h
+/vision/ppyoloe/RK3588_example/
+/vision/ppyoloe/ppyoloe_rknn_optimize.patch
+/vision/ppyoloe/standalone_7cls/cpp/
+/vision/ppyoloe/standalone_7cls/python/ppyoloe.py
+/experiments/unet/ros/src/**/py_utils/coco_utils.py
+/experiments/unet/ros/src/**/py_utils/*_executor.py
+*.pdf
+*.PDF
+
+/vision/ppyoloe/onnx_test_result/

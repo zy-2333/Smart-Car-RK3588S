@@ -17,10 +17,7 @@
     │   ├── ppyoloe_custom.rknn     # RKNN 量化模型
     │   └── label_list.txt          # 7类标签文件
     ├── python/
-    │   ├── infer_rknn.py           # 独立推理脚本 (推荐板端快速验证)
-    │   └── ppyoloe.py              # 原始例程参考
-    ├── cpp/
-    │   └── (C++ 推理源码, 需rknn_model_zoo)
+    │   └── infer_rknn.py           # 独立推理脚本 (推荐板端快速验证)
     └── test_images/                # 验证集测试图片
 
   依赖: 无
@@ -39,9 +36,6 @@ ONNX_MODEL       = "../ppyoloe_custom.onnx"        # ONNX 模型 (step3输出, �
 LABEL_LIST       = "../data_coco/label_list.txt"   # 标签文件 (step1输出)
 VAL_IMAGE_DIR    = "../data_coco/val"              # 验证集图片 (step1输出)
 DEPLOY_DIR       = "../deploy_rk3588"              # 部署包输出目录
-
-# ---- 例程路径 (瑞芯微官方示例) ----
-RK_EXAMPLE_DIR   = "../RK3588_example/ppyoloe"
 
 # ---- 类别配置 (必须与训练时一致!) ----
 CLASS_NAMES = [
@@ -234,58 +228,41 @@ def main():
     print("  Step 6: 打包部署文件")
     print("=" * 60)
 
-    # 清空并重建部署目录
-    if os.path.exists(DEPLOY_DIR):
-        shutil.rmtree(DEPLOY_DIR)
-
-    for sub in ['model', 'python', 'cpp', 'test_images']:
+    if not os.path.isfile(RKNN_MODEL):
+        raise FileNotFoundError(RKNN_MODEL)
+    # 只新建部署目录，避免覆盖旧实验或混入旧包中的第三方示例。
+    os.makedirs(DEPLOY_DIR, exist_ok=False)
+    for sub in ['model', 'python', 'test_images']:
         os.makedirs(os.path.join(DEPLOY_DIR, sub))
 
     # 1. RKNN 模型
-    if os.path.exists(RKNN_MODEL):
-        shutil.copy(RKNN_MODEL, os.path.join(DEPLOY_DIR, 'model'))
-        size = os.path.getsize(RKNN_MODEL) / 1024
-        print(f"[1/6] RKNN模型: {size:.0f} KB")
+    shutil.copy(RKNN_MODEL, os.path.join(DEPLOY_DIR, 'model'))
+    size = os.path.getsize(RKNN_MODEL) / 1024
+    print(f"[1/5] RKNN模型: {size:.0f} KB")
 
     # 2. 标签文件
     with open(os.path.join(DEPLOY_DIR, 'model', 'label_list.txt'), 'w') as f:
         f.write('\n'.join(CLASS_NAMES) + '\n')
-    print(f"[2/6] 标签文件: {len(CLASS_NAMES)} 类")
+    print(f"[2/5] 标签文件: {len(CLASS_NAMES)} 类")
 
     # 3. Python 推理脚本
     script = generate_infer_script()
     with open(os.path.join(DEPLOY_DIR, 'python', 'infer_rknn.py'), 'w') as f:
         f.write(script)
-    # 也复制原始例程脚本作为参考
-    orig_py = os.path.join(RK_EXAMPLE_DIR, 'python', 'ppyoloe.py')
-    if os.path.exists(orig_py):
-        shutil.copy(orig_py, os.path.join(DEPLOY_DIR, 'python', 'ppyoloe_original.py'))
-    print(f"[3/6] Python推理脚本")
+    print("[3/5] Python推理脚本")
 
-    # 4. C++ 推理代码
-    cpp_src = os.path.join(RK_EXAMPLE_DIR, 'cpp')
-    for f in ['main.cc', 'postprocess.cc', 'postprocess.h', 'ppyoloe.h', 'CMakeLists.txt']:
-        src = os.path.join(cpp_src, f)
-        if os.path.exists(src):
-            shutil.copy(src, os.path.join(DEPLOY_DIR, 'cpp', f))
-    # RK3588用 rknpu2
-    rk_src = os.path.join(cpp_src, 'rknpu2', 'ppyoloe.cc')
-    if os.path.exists(rk_src):
-        shutil.copy(rk_src, os.path.join(DEPLOY_DIR, 'cpp', 'ppyoloe.cc'))
-    print(f"[4/6] C++ 推理代码 (RKNPU2)")
-
-    # 5. 测试图片
+    # 4. 测试图片
     if os.path.isdir(VAL_IMAGE_DIR):
         imgs = sorted([f for f in os.listdir(VAL_IMAGE_DIR)
                        if f.lower().endswith(('.jpg', '.png', '.jpeg'))])
         for f in imgs:
             shutil.copy(os.path.join(VAL_IMAGE_DIR, f),
                         os.path.join(DEPLOY_DIR, 'test_images', f))
-        print(f"[5/6] 测试图片: {len(imgs)} 张")
+        print(f"[4/5] 测试图片: {len(imgs)} 张")
     else:
-        print(f"[5/6] 测试图片: 目录不存在, 跳过")
+        print(f"[4/5] 测试图片: 目录不存在, 跳过")
 
-    # 6. README
+    # 5. README
     readme = f'''# PPyoloe_S RK3588 部署包
 
 ## 文件结构
@@ -295,9 +272,7 @@ deploy_rk3588/
 │   ├── ppyoloe_custom.rknn    # RKNN模型 (i8量化, 9.2MB)
 │   └── label_list.txt          # {NUM_CLASSES}类标签
 ├── python/
-│   ├── infer_rknn.py           # ★ 独立推理脚本 (推荐先验证)
-│   └── ppyoloe_original.py    # 原始例程参考
-├── cpp/                        # C++ 推理代码 (需rknn_model_zoo)
+│   └── infer_rknn.py           # ★ 独立推理脚本 (推荐先验证)
 └── test_images/                # 测试图片
 ```
 
@@ -326,12 +301,10 @@ python3 python/infer_rknn.py --model model/ppyoloe_custom.rknn --img test_images
 python3 python/infer_rknn.py --model model/ppyoloe_custom.rknn --img test_images/ --save
 ```
 
-## C++ 部署
-将 cpp/ 下文件放入 rknn_model_zoo 项目对应位置编译。
 '''
     with open(os.path.join(DEPLOY_DIR, 'README.md'), 'w') as f:
         f.write(readme)
-    print(f"[6/6] README.md")
+    print(f"[5/5] README.md")
 
     # 统计
     total_size = 0

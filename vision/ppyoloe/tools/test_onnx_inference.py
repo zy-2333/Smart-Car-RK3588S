@@ -4,6 +4,7 @@ ONNX模型推理测试: 对所有验证集图片进行推理，画框并保存�
 后处理逻辑与 RK3588 C++ demo (postprocess.cc) 和 Python demo 保持一致。
 """
 
+from pathlib import Path
 import os
 import time
 import numpy as np
@@ -12,9 +13,9 @@ import cv2
 from PIL import Image
 
 # ===== 配置 =====
-ONNX_MODEL = "/home/joe/桌面/PPyoloe/ppyoloe_custom.onnx"
-VAL_DIR = "/home/joe/桌面/PPyoloe/data_coco/val"
-OUTPUT_DIR = "/home/joe/桌面/PPyoloe/onnx_test_result"
+ONNX_MODEL = str(Path(__file__).resolve().parents[1] / "ppyoloe_custom.onnx")
+VAL_DIR = str(Path(__file__).resolve().parents[1] / "data_coco/val")
+OUTPUT_DIR = str(Path(__file__).resolve().parents[1] / "onnx_test_result")
 IMG_SIZE = (640, 640)  # (width, height)
 OBJ_THRESH = 0.25
 NMS_THRESH = 0.45

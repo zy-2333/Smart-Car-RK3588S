@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """ONNX → RKNN 转换脚本 (for RK3588, i8量化)"""
 
+from pathlib import Path
 import sys
 from rknn.api import RKNN
 
 # ===== 配置 =====
-ONNX_MODEL = "/home/joe/桌面/PPyoloe/ppyoloe_custom.onnx"
-RKNN_OUTPUT = "/home/joe/桌面/PPyoloe/ppyoloe_custom.rknn"
-DATASET_PATH = "/home/joe/桌面/PPyoloe/calib_dataset.txt"
+ONNX_MODEL = str(Path(__file__).resolve().parents[0] / "ppyoloe_custom.onnx")
+RKNN_OUTPUT = str(Path(__file__).resolve().parents[0] / "ppyoloe_custom.rknn")
+DATASET_PATH = str(Path(__file__).resolve().parents[0] / "calib_dataset.txt")
 TARGET = "rk3588"
 QUANT = True  # i8量化
 # ================

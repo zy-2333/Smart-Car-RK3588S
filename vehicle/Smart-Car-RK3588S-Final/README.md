@@ -7,7 +7,7 @@
 ## 构建前准备
 
 - 准备支持 C++17 的编译器、CMake、OpenCV 开发包、libcurl 开发包和 POSIX 线程环境。
-- [第三方依赖](third_party/)包含 CSerialPort、并发队列、JSON 解析与 HTTP 客户端头文件。Rockchip 的运行库和 SDK 头文件需从相应发行版单独取得。
+- 从仓库根目录按[车载依赖清单](../../docs/dependencies.md#车载程序)准备 CSerialPort、并发队列、JSON 解析与 HTTP 客户端，再回到本目录。Rockchip 的运行库和 SDK 头文件需从相应发行版单独取得。
 - [模型目录](models/)保留配置需要的标签与字典。模型权重统一放在仓库根部的 [weights](../../weights/)。构建完成后仍需配套模型和设备配置。
 
 以下命令在本目录下执行。将 `RKNN_SDK` 指向已取得的 RKNN Toolkit2 v2.3.2 目录中的 `rknpu2/runtime/Linux/librknn_api`。

@@ -38,17 +38,9 @@
 
 #include "variable.h"
 
-// 本例程是开源库空工程 可用作移植或者测试各类内外设
-// 本例程是开源库空工程 可用作移植或者测试各类内外设
-// 本例程是开源库空工程 可用作移植或者测试各类内外设
-
-// **************************** 代码区域 ****************************
 int core0_main(void)
 {
     clock_init();                   // 获取时钟频率<务必保留>
-    // debug_init();                // 初始化默认调试串口
-
-    // 此处编写用户代码 例如外设初始化代码等
 
     test_uart_init();
     com_uart_init();
@@ -66,21 +58,12 @@ int core0_main(void)
     pid_init(&pid_rv, 12, 1.8, 0.1, 20000, 2000);
     // pid_init(&pid_yaw, 0.8, 0, 0.01, 20000, 2000);
 
-
-
     pit_ms_init(CCU60_CH0, 10);
     pit_ms_init(CCU60_CH1, 10);
-
-    // 此处编写用户代码 例如外设初始化代码等
 
     cpu_wait_event_ready();         // 等待所有核心初始化完毕
     while (TRUE)
     {
-        // 此处编写需要循环执行的代码
-
-
-
-        // 此处编写需要循环执行的代码
     }
 }
 
@@ -123,24 +106,11 @@ IFX_INTERRUPT(cc60_pit_ch1_isr, 0, CCU6_0_CH1_ISR_PRIORITY)
 
 }
 
-IFX_INTERRUPT(uart0_rx_isr, 0, UART0_RX_INT_PRIO)
-{
-    interrupt_global_enable(0);                     // 开启中断嵌套
-
-#if DEBUG_UART_USE_INTERRUPT                        // 如果开启 debug 串口中断
-        debug_interrupr_handler();                  // 调用 debug 串口接收处理函数 数据会被 debug 环形缓冲区读取
-#endif                                              // 如果修改了 DEBUG_UART_INDEX 那这段代码需要放到对应的串口中断去
-
-}
-
 IFX_INTERRUPT(uart2_rx_isr, 0, UART2_RX_INT_PRIO)
 {
     interrupt_global_enable(0);                     // 开启中断嵌套
-    // wireless_module_uart_handler();              // 无线模块统一回调函数
-
     ring_buffer_write_from_uart(COM_UART_INDEX, &uart_parser_rb);
 
 }
 
 #pragma section all restore
-// **************************** 代码区域 ****************************

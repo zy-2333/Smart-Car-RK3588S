@@ -29,8 +29,8 @@ from model_def import UNetSmall
 # 修改区：路径与导出参数
 # ==============================
 
-CKPT_PATH = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_5_and_7_20260704/best_model.pth')
-ONNX_OUT_PATH = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_5_and_7_20260704/road_unet_224.onnx')
+CKPT_PATH = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet_5_and_7_20260704/best_model.pth'
+ONNX_OUT_PATH = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet_5_and_7_20260704/road_unet_224.onnx'
 INPUT_SIZE = 224
 OPSET_VERSION = 12
 

@@ -8,7 +8,7 @@
 
 [数据整理脚本](prepare_road_seg_dataset_5_and_7.py) 按主文件名匹配原图和掩码，统一成 `images/train`、`images/val`、`masks/train`、`masks/val`。脚本重建输出目录，运行前先检查 `SOURCES` 和 `OUTPUT_ROOT`。样本原始 PNG 为调色板索引 0 和 1，预处理用 `mask > 0` 转为 0 和 255。若跳过该步，训练脚本的 `mask > 127` 可能将道路判为背景。
 
-[网络结构](road_unet_pipeline/model_def.py) 使用 `UNetSmall`。[训练脚本](road_unet_pipeline/train_road_unet.py) 默认输入边长 224，批大小 8，最多 100 轮，BCE 和 Dice 损失权重各为 0.5。同时记录验证集 IoU 与 Dice。脚本内的绝对路径对应历史训练机，先在实验环境中调整。
+[网络结构](road_unet_pipeline/model_def.py) 使用 `UNetSmall`。[训练脚本](road_unet_pipeline/train_road_unet.py) 默认输入边长 224，批大小 8，最多 100 轮，BCE 和 Dice 损失权重各为 0.5。同时记录验证集 IoU 与 Dice。数据准备和训练脚本以本目录的 `data/` 为起点。运行前请核对各实验的数据子目录和输出位置。
 
 ## 导出并测试
 

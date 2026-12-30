@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Dict, List
 import cv2, numpy as np
 
-SRC_IMAGE_DIR = Path('/home/joe/桌面/Unet/data/7_4_data/images')
-SRC_MASK_DIR = Path('/home/joe/桌面/Unet/data/7_4_data/labels')
-OUTPUT_ROOT = Path('/home/joe/桌面/Unet/data/road_dataset_7_4')
+SRC_IMAGE_DIR = Path(__file__).resolve().parents[0] / 'data/7_4_data/images'
+SRC_MASK_DIR = Path(__file__).resolve().parents[0] / 'data/7_4_data/labels'
+OUTPUT_ROOT = Path(__file__).resolve().parents[0] / 'data/road_dataset_7_4'
 TRAIN_RATIO, VAL_RATIO, TEST_RATIO = 0.70, 0.15, 0.15
 RANDOM_SEED = 42
 IMAGE_SUFFIXES, MASK_SUFFIXES = {'.jpg','.jpeg','.png'}, {'.png'}

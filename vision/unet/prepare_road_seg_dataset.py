@@ -43,13 +43,13 @@ import numpy as np
 # ==============================
 
 # 原始图像目录（含 .jpg/.jpeg/.png）
-SRC_IMAGE_DIR = Path('/home/joe/桌面/Unet/data/new_imagedata/JPEGImages')
+SRC_IMAGE_DIR = Path(__file__).resolve().parents[0] / 'data/new_imagedata/JPEGImages'
 
 # 原始掩码目录（建议 .png）
-SRC_MASK_DIR = Path('/home/joe/桌面/Unet/data/new_imagedata/SegmentationClass')
+SRC_MASK_DIR = Path(__file__).resolve().parents[0] / 'data/new_imagedata/SegmentationClass'
 
 # 输出数据集根目录（脚本会自动创建）
-OUTPUT_ROOT = Path('/home/joe/桌面/Unet/data/road_dataset')
+OUTPUT_ROOT = Path(__file__).resolve().parents[0] / 'data/road_dataset'
 
 # 划分比例（推荐：70/15/15；样本很少时更稳）
 TRAIN_RATIO = 0.70

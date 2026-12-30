@@ -10,9 +10,6 @@ project(apriltag-localization)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)  # 强制使用指定的C++标准
 
-# 设置OpenCV路径
-set(OpenCV_DIR "E:/app/opencv/OpenCV-MinGW-Build-OpenCV-4.5.2-x64/x64/mingw/lib")
-
 # 增加全局编译选项以处理 MinGW 的警告和宏问题
 if(MINGW)
     add_compile_options(-w)

@@ -24,7 +24,7 @@
 
 ## 构建环境
 
-[CMakeLists.txt](CMakeLists.txt) 使用 C++20、OpenCV 和随附的 [AprilTag 源码](apriltag/)。工程保留原 Windows MinGW 的 `OpenCV_DIR` 设置，换机时请在本地构建副本核对该路径和编译器 ABI。Windows 网络发送需要 Winsock。
+先在仓库根目录按[定位依赖清单](../docs/dependencies.md#场外定位)准备 AprilTag 和 nlohmann/json。[CMakeLists.txt](CMakeLists.txt) 使用 C++20 和 OpenCV。Windows 网络发送需要 Winsock。若 CMake 无法找到 OpenCV，在配置命令中加上 `-DOpenCV_DIR=<包含 OpenCVConfig.cmake 的目录>` 并确认编译器 ABI 匹配。
 
 ```bash
 cmake -S localization -B localization/build

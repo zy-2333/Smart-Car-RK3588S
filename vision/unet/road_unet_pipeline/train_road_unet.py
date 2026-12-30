@@ -41,10 +41,10 @@ from model_def import IMAGENET_MEAN, IMAGENET_STD, UNetSmall
 # ==============================
 
 # 数据集根目录（由 prepare_road_seg_dataset_5_and_7.py 生成）
-DATA_ROOT = Path('/home/joe/桌面/Unet/data/road_dataset_5_and_7')
+DATA_ROOT = Path(__file__).resolve().parents[1] / 'data/road_dataset_5_and_7'
 
 # 输出目录
-OUTPUT_DIR = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_5_and_7_20260704')
+OUTPUT_DIR = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet_5_and_7_20260704'
 
 # 模型输入尺寸（固定方形）
 IMAGE_SIZE = 224

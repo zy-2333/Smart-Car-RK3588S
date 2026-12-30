@@ -28,12 +28,12 @@ from rknn.api import RKNN
 # 修改区：路径与转换参数
 # ==============================
 
-ONNX_PATH = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_5_and_7_20260704/road_unet_224.onnx')
-RKNN_OUT_PATH = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_5_and_7_20260704/road_unet_224_int8.rknn')
+ONNX_PATH = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet_5_and_7_20260704/road_unet_224.onnx'
+RKNN_OUT_PATH = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet_5_and_7_20260704/road_unet_224_int8.rknn'
 
 # 从该目录抽样生成量化校准集（建议用训练集）
-CALIB_IMAGE_DIR = Path('/home/joe/桌面/Unet/data/road_dataset_5_and_7/images/train')
-CALIB_TXT_PATH = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_5_and_7_20260704/calib_dataset.txt')
+CALIB_IMAGE_DIR = Path(__file__).resolve().parents[1] / 'data/road_dataset_5_and_7/images/train'
+CALIB_TXT_PATH = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet_5_and_7_20260704/calib_dataset.txt'
 CALIB_NUM_SAMPLES = 300
 CALIB_SEED = 42
 

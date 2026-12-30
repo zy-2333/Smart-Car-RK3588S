@@ -22,8 +22,8 @@ from rknn.api import RKNN
 # ==============================
 # 修改区：路径与转换参数
 # ==============================
-ONNX_PATH = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_7_3_20260703/road_unet_224.onnx')
-RKNN_OUT_PATH = Path('/home/joe/桌面/Unet/data/artifacts/road_unet_7_3_20260703/road_unet_224_fp16.rknn')
+ONNX_PATH = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet_7_3_20260703/road_unet_224.onnx'
+RKNN_OUT_PATH = Path(__file__).resolve().parents[1] / 'data/artifacts/road_unet_7_3_20260703/road_unet_224_fp16.rknn'
 INPUT_SIZE = 224
 TARGET_PLATFORM = 'rk3588'
 
