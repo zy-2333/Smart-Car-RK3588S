@@ -59,6 +59,12 @@ cd Smart-Car-RK3588S
 
 仓库直接包含 4 个板端权重、10 张目标检测图与 43 个框、6 张道路图及对应掩码。完整训练集、录像、个人配置、虚拟环境和厂商运行库未打包。电脑推理用的 ONNX 文件可[单独下载](weights/README.md)。
 
+下载后，可在仓库根目录用 Linux 终端或 Git Bash 核对[样本清单](samples/SHA256SUMS)中的 32 个文件。全部显示 `OK`，说明图片和标注都与仓库记录一致。
+
+```bash
+sha256sum -c samples/SHA256SUMS
+```
+
 ### 2. 用一个路口理解整套算法
 
 打开[这一帧](samples/detection/new2_00026.jpg)和[对应标注](samples/detection/new2_00026.json)。蓝牌给出两个百分比，前方还有一辆车和金币。车辆框交给避障模块，路牌框用于截取文字区域，金币能否拾取还取决于当前避障状态。路牌由 OCR 读字，文本推理模块再给出选道结果。阅读[这个例子的完整过程](docs/frame-walkthrough.md)。
